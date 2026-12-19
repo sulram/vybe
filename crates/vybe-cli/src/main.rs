@@ -14,10 +14,10 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 use keystone::Keystone;
-use vybe::input::{Binding, Event, Io, Key, Value};
-use vybe::patch::{self, Patch, Player, Severity};
-use vybe::stage::{Render, Script, Stage, Warp};
 use vybe_remote::Face;
+use vybe_sketch::input::{Binding, Event, Io, Key, Value};
+use vybe_sketch::patch::{self, Patch, Player, Severity};
+use vybe_sketch::stage::{Render, Script, Stage, Warp};
 
 #[derive(Parser)]
 #[command(name = "vybe", version, about = "Run, render and check .vy patches")]
@@ -341,7 +341,7 @@ mod tests {
     fn the_editor_grammar_is_up_to_date() {
         let checked_in = include_str!("../../../editors/vscode/syntaxes/vy.tmLanguage.json");
         assert!(
-            checked_in == vybe::patch::vocabulary::textmate(),
+            checked_in == vybe_sketch::patch::vocabulary::textmate(),
             "stale grammar — regenerate it:\n    cargo run -p vybe-cli -- grammar > editors/vscode/syntaxes/vy.tmLanguage.json"
         );
     }

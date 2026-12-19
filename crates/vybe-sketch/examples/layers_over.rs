@@ -17,7 +17,7 @@
 //!
 //! Run with:  cargo run --example layers_over
 
-use vybe::*;
+use vybe_sketch::*;
 
 fn main() {
     // Listed top first: the swarm in front, the field behind.

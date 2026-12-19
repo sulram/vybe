@@ -107,19 +107,19 @@ live(|| {
 
 ## Run the gallery
 
-Every sketch in `examples/` runs straight through Cargo — no tool, no config:
+Every sketch in `crates/vybe-sketch/examples/` runs straight through Cargo — no tool, no config:
 
 ```
-cargo run --example feedback              # a feedback loop fed by the chain itself
-cargo run --example dots                  # a grid of dots that swell near the mouse
-cargo run --example layers_over           # particles composited over a soft field
-cargo run --example particles --release   # 80k GPU particles, stirred by the mouse
+cargo run -p vybe-sketch --example feedback              # a feedback loop fed by the chain itself
+cargo run -p vybe-sketch --example dots                  # a grid of dots that swell near the mouse
+cargo run -p vybe-sketch --example layers_over           # particles composited over a soft field
+cargo run -p vybe-sketch --example particles --release   # 80k GPU particles, stirred by the mouse
 ```
 
 The rest, grouped by family: `dots{,_tune,_tune_xy}` · `feedback{,_trail}` ·
 `particles{,_galaxy,_swarm,_rain}` · `layers_{over,blend,aurora}` ·
 `rainbow{,_trails}` · `osc`. Any of them renders headless:
-`VYBE_RENDER="at=2.5 size=500x500 out=frames" cargo run --example feedback`.
+`VYBE_RENDER="at=2.5 size=500x500 out=frames" cargo run -p vybe-sketch --example feedback`.
 
 The patches live one per folder in `examples/patches/`:
 
@@ -158,19 +158,26 @@ another machine unchanged. The full piece: `examples/patches/map-show/` (run its
 
 ## How it's built
 
-**Core/sketch separation (the Processing model).** The **core** is the lib —
-"don't touch it". You create only in **sketches** (`examples/*.rs`). The boundary
-is crate/module, not language — which is what lets TS and Lua drive the same core
-later, without a rewrite.
+**Core/sketch separation (the Processing model).** The engine is a lib —
+"don't touch it". You create only in **sketches**
+(`crates/vybe-sketch/examples/*.rs`). The boundary is crate/module, not language —
+which is what lets TS and Lua drive the same engine later, without a rewrite.
 
 **Scene space** everywhere the artist looks: center `(0, 0)`, y-up, the shorter
 edge spans `-0.5..+0.5`, square on any aspect. Pixels only at the boundary.
 
-The core is one module per layer — `sugar` (the chains) · `patch` (the `.vy`
+Two packages. The **core** (`vybe`, the root) is what any renderer on wgpu
+needs before it draws: `device` (bring-up) · `bind` (texture, sampler and uniform
+groups) · `pass` (clear-and-draw, the bufferless pipeline) · `target` (textures
+to render into, the headless frame). It depends on wgpu and bytemuck, opens no
+window and owns no loop.
+
+The **sugar** (`vybe-sketch`, a standard addon in `crates/`) stands on it, one
+module per layer — `sugar` (the chains) · `patch` (the `.vy`
 front-end: parse, check, play) · `objects` (gates, ramps, the scene fader) ·
-`recipe` (what the core draws) · `tune` (named knobs) · `input` (the one seam
-integrations enter through) · `stage` (clock, keystone, headless) · `gpu` (all of
-wgpu, hidden) · `shell` (window) · `tweak` (the optional egui panel).
+`recipe` (what gets drawn) · `tune` (named knobs) · `input` (the one seam
+integrations enter through) · `stage` (clock, keystone, headless) · `gpu` (the
+node list, hidden) · `shell` (window) · `tweak` (the optional egui panel).
 
 Around it, a workspace of crates **cut by dependency, not by platform**:
 `vybe-cli` (the `vybe` command) · `vybe-video` (video with sound, through

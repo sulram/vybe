@@ -16,7 +16,7 @@
 //!
 //! Run with:  cargo run --example layers_blend
 
-use vybe::*;
+use vybe_sketch::*;
 
 fn main() {
     let field = circle(0.30).grid(14, 14).soft(0.9).hue(Hue {

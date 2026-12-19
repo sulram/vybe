@@ -7,7 +7,7 @@
 //!
 //! Run with:  cargo run --example osc
 
-use vybe::*;
+use vybe_sketch::*;
 
 fn main() {
     let waveforms = [

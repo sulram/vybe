@@ -6,7 +6,7 @@
 //!
 //! Run with:  cargo run --example particles_rain --release
 
-use vybe::*;
+use vybe_sketch::*;
 
 fn main() {
     particles(60_000)

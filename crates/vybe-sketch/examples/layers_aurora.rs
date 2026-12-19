@@ -15,7 +15,7 @@
 //!
 //! Run with:  cargo run --example layers_aurora
 
-use vybe::*;
+use vybe_sketch::*;
 
 fn main() {
     // Listed top first: the trailing sky in front, the still floor behind.

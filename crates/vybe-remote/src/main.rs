@@ -17,9 +17,9 @@
 
 use std::net::{SocketAddr, ToSocketAddrs};
 
-use vybe::stage::Warp;
-use vybe::*;
 use vybe_remote::{Peer, corner_tune, shape_tune};
+use vybe_sketch::stage::Warp;
+use vybe_sketch::*;
 
 /// The part of the window the output's frame may fill — with air around it, so
 /// a corner can be pulled past the edge.

@@ -7,9 +7,9 @@
 
 use std::path::{Path, PathBuf};
 
-use vybe::patch::{self, Player};
-use vybe::stage::{Render, Stage};
-use vybe::*;
+use vybe_sketch::patch::{self, Player};
+use vybe_sketch::stage::{Render, Stage};
+use vybe_sketch::*;
 
 fn render(name: &str, stage: Stage) -> Vec<u8> {
     let out = std::env::temp_dir().join(format!("vybe-pair-{name}-{}", std::process::id()));

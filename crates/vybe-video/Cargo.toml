@@ -9,6 +9,6 @@ repository = "https://github.com/sulram/vybe"
 publish = false
 
 [dependencies]
-vybe = { path = "../.." }
+vybe-sketch = { path = "../vybe-sketch" }
 gstreamer = "0.25"
 gstreamer-app = "0.25"

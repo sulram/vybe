@@ -13,7 +13,7 @@ name = "vybe"
 path = "src/main.rs"
 
 [dependencies]
-vybe = { path = "../.." }
+vybe-sketch = { path = "../vybe-sketch" }
 vybe-remote = { path = "../vybe-remote" }
 keystone = { path = "../keystone" }
 vybe-video = { path = "../vybe-video", optional = true }

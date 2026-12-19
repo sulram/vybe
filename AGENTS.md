@@ -42,9 +42,9 @@ settled decisions in [DECISIONS.md](docs/DECISIONS.md); what we intend to build 
 
 - The pulling kata is an installation: a projected cube (four faces,
   a Raspberry Pi 5 per face, sensor-driven scenes). 0.0.3 puts it on the wall.
-- Run a sketch: `cargo run --example <dots|feedback|feedback_trail|rainbow|rainbow_trails|osc>`
-- Point cloud: `cargo run --example <particles|particles_galaxy|particles_swarm|particles_rain>`
-- Picked knobs, live: `cargo run --example <dots_tune|dots_tune_xy>` (examples always
+- Run a sketch: `cargo run -p vybe-sketch --example <dots|feedback|feedback_trail|rainbow|rainbow_trails|osc>`
+- Point cloud: `cargo run -p vybe-sketch --example <particles|particles_galaxy|particles_swarm|particles_rain>`
+- Picked knobs, live: `cargo run -p vybe-sketch --example <dots_tune|dots_tune_xy>` (examples always
   carry the panel via the self dev-dependency; the lib never does)
 - Run a patch: `cargo run -p vybe-cli -- run examples/patches/<name>/<name>.vy`
   — it hot-reloads on save, keeping state by name; a broken save keeps the last good patch
@@ -58,26 +58,35 @@ settled decisions in [DECISIONS.md](docs/DECISIONS.md); what we intend to build 
   the picture's edge is visible against the projector's black.
 - **Look at what you built — headless:**
   - patch: `cargo run -p vybe-cli -- render x.vy --at 0s,2s --osc "/hands 1 @1s" --out frames/`
-  - any example: `VYBE_RENDER="at=2.5 size=500x500 out=frames" cargo run --example dots`
+  - any example: `VYBE_RENDER="at=2.5 size=500x500 out=frames" cargo run -p vybe-sketch --example dots`
   - fixed clock + scripted inputs = same pixels every run. Render, then read the PNG.
 - `cargo run -p vybe-cli -- check x.vy` before running; `… api` prints the vocabulary.
-- Layout — THE CORE is one module per architecture layer:
+- Layout — the root package `vybe` is THE CORE: what any renderer on wgpu
+  needs before it draws. It depends on wgpu and bytemuck, opens no window,
+  owns no loop, knows no file format:
+  - `src/device.rs` — adapter, device and queue bring-up.
+  - `src/bind.rs` — layouts and groups for texture + sampler + uniforms.
+  - `src/pass.rs` — clear-and-draw pass, bufferless pipeline, the two blends.
+  - `src/target.rs` — textures to render into; `Capture`, the headless frame.
+- `crates/vybe-sketch` is THE SUGAR, a standard addon on the core — one
+  module per architecture layer (paths under `crates/vybe-sketch/`):
   - `src/sugar.rs` — the chains the artist writes (the Rust dialect).
   - `src/patch/` — the `.vy` front-end: `parse` → `check` → `play` (the `Player`);
     `vocabulary.rs` is the closed word list, as data.
   - `src/objects.rs` — `Gate`, `Ramp`, `Fader`: behaviour, std-only, `dt`-driven.
-  - `src/recipe.rs` — what the core draws this frame; `Named` = key = identity.
+  - `src/recipe.rs` — what the node list draws this frame; `Named` = key = identity.
   - `src/tune.rs` — named-knob registry (std-only; what front-ends turn).
   - `src/input.rs` — `Inputs` + `Binding`: THE seam integrations enter through.
   - `src/stage.rs` — `Stage` builder, `Warp` (keystone), `Clock`, headless `Render`.
-  - `src/gpu.rs` — all of wgpu: a keyed node list + one present/warp pass.
-  - `src/shell.rs` — the winit window; events → the core's own `Event`.
-  - `src/media.rs` — PNG in/out (the core's only file format).
+  - `src/gpu.rs` — the keyed node list + one present/warp pass, on the core.
+  - `src/shell.rs` — the winit window; events → the sugar's own `Event`.
+  - `src/media.rs` — PNG in/out (the sugar's only file format).
   - `src/clip.rs` — `Clip` + `Decoder`: THE seam moving pictures enter through.
   - `src/tweak.rs` — the panel Overlay (feature `tweak`; egui, renderer ours).
   - `src/shaders/*.wgsl` — WGSL, embedded via `include_str!`.
-  - `examples/*.rs` — THE SKETCHES. `examples/patches/<name>/` — THE PATCHES.
-  - `editors/vscode/` — `.vy` highlighting; its grammar is GENERATED, never edited.
+  - `examples/*.rs` — THE SKETCHES.
+- `examples/patches/<name>/`, at the repo root — THE PATCHES.
+- `editors/vscode/` — `.vy` highlighting; its grammar is GENERATED, never edited.
 - Workspace — crates cut **by dependency, not by platform**:
   - `crates/vybe-cli` (`vybe run|render|check|api`; clap)
   - `crates/vybe-video` (video WITH SOUND via GStreamer — a system library:
@@ -103,7 +112,7 @@ settled decisions in [DECISIONS.md](docs/DECISIONS.md); what we intend to build 
 - A new word = one row in `patch/vocabulary.rs` (parser, checker, `api` follow),
   then regenerate the editor grammar — a test fails if you forget:
   `cargo run -p vybe-cli -- grammar > editors/vscode/syntaxes/vy.tmLanguage.json`
-  (highlighting *rules* live in `src/patch/vy.tmLanguage.template.json`).
+  (highlighting *rules* live in `crates/vybe-sketch/src/patch/vy.tmLanguage.template.json`).
 - A patch must not know which machine it runs on: stand-ins are CLI flags
   (`--key space=/hands`) and fallbacks (`out kms` → window), never grammar.
 - Every diagnostic carries its next step (`did you mean`, the `ffmpeg` line).
@@ -159,8 +168,8 @@ settled decisions in [DECISIONS.md](docs/DECISIONS.md); what we intend to build 
 - **Toolchain pins:** wgpu `30`, winit `0.30`. Fast-moving APIs — check the
   crate source under `~/.cargo/registry`, don't guess from older docs.
 - **Every change ends runnable/visible.** Finish where the examples run — and
-  *look*: render headless and read the PNG. Rust/`.vy` twins: `cargo test --test
-  pairs -- --ignored` (needs a GPU) must stay byte-identical.
+  *look*: render headless and read the PNG. Rust/`.vy` twins: `cargo test -p vybe-sketch
+  --test pairs -- --ignored` (needs a GPU) must stay byte-identical.
 - **Sketches end in `.show()`** — `live(|| …)` returns a `Stage` (`#[must_use]`).
 - **Keep sketches tiny.** A sketch needing more than the visual = the missing
   piece belongs in the core, behind a knob.

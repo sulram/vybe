@@ -6,7 +6,7 @@
 //!
 //! Run with:  cargo run --example dots
 
-use vybe::*;
+use vybe_sketch::*;
 
 fn main() {
     // circle() births a Shape (the geometry-signal); grid() scatters it as GPU

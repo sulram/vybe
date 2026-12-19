@@ -36,5 +36,5 @@ table, so highlighting can't fall behind the language:
     cargo run -p vybe-cli -- grammar > editors/vscode/syntaxes/vy.tmLanguage.json
 
 A test fails when the checked-in file is stale. To change a *rule*, edit
-`src/patch/vy.tmLanguage.template.json`; to add a *word*, add its row to
-`src/patch/vocabulary.rs` — then regenerate.
+`crates/vybe-sketch/src/patch/vy.tmLanguage.template.json`; to add a *word*, add its row to
+`crates/vybe-sketch/src/patch/vocabulary.rs` — then regenerate.

@@ -13,7 +13,7 @@
 //! Run with:  cargo run --example particles --release
 //! (`count` is structural — change it in the source, not a slider.)
 
-use vybe::*;
+use vybe_sketch::*;
 
 fn main() {
     live(|| {

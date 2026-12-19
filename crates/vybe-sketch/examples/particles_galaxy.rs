@@ -6,7 +6,7 @@
 //!
 //! Run with:  cargo run --example particles_galaxy --release
 
-use vybe::*;
+use vybe_sketch::*;
 
 fn main() {
     particles(120_000).swirl(0.6).show();

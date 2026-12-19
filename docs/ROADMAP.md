@@ -59,7 +59,7 @@ The detailed items follow.
       save); OSC protocol both ends (`vybe-remote`); **two windows on one Mac**.
 - [x] Keyboard + mouse as `Inputs`; `Binding` seam; `arrows_nudge`,
       `mouse_drag`, `.on(Key)`, `key_cycle`. `live()` returns a `Stage`.
-- [x] Kata pairs `.rs`/`.vy` byte-identical (`tests/pairs.rs`, `--ignored`: GPU).
+- [x] Kata pairs `.rs`/`.vy` byte-identical (`crates/vybe-sketch/tests/pairs.rs`, `--ignored`: GPU).
 - [x] `.vy` syntax highlighting (`editors/vscode/`): a TextMate grammar
       *generated* from the vocabulary (`vybe grammar`); a test fails when the
       checked-in file is stale. `scripts/face-and-remote.sh` runs both windows.

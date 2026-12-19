@@ -29,10 +29,10 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use keystone::Keystone;
-use vybe::input::{Binding, Io, Value};
-use vybe::stage::Warp;
-use vybe::tune;
 use vybe_io::{Arg, Message, Osc};
+use vybe_sketch::input::{Binding, Io, Value};
+use vybe_sketch::stage::Warp;
+use vybe_sketch::tune;
 
 /// The corner tunes the remote sketch picks: `map/0/x` … `map/3/y`.
 pub fn corner_tune(index: usize, axis: char) -> String {

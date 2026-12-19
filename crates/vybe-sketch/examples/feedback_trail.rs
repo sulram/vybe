@@ -6,7 +6,7 @@
 //!
 //! Run with:  cargo run --example feedback_trail
 
-use vybe::*;
+use vybe_sketch::*;
 
 fn main() {
     circle(0.04)

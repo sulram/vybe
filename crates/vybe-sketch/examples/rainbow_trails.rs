@@ -6,7 +6,7 @@
 //!
 //! Run with:  cargo run --example rainbow_trails
 
-use vybe::*;
+use vybe_sketch::*;
 
 fn main() {
     layers((0..10).map(|i| {

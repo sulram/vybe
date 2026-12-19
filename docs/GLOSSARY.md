@@ -18,7 +18,7 @@ The *why* lives in [README.md](../README.md); settled decisions in
 | **condition** | `node rise` (an *edge*: true for one frame), `node off` / `node done` / `node = N` (*levels*: true while they hold), joined by `&`. The transition takes the edge of the conjunction. |
 | **Scalar** | A value over time (TouchDesigner's CHOP; a **Signal** is its TOP). Sources: `osc /address` (a live input; with `debounce` a gate), `osc <hz> <amp>` (an oscillator), `ramp <gate> up s down s`, `( expr )`. Plugs into any number socket. |
 | **video** | `video <file>` — a playing file, *with its sound*. Plays once (then `done`) or `loop`s; restarts when its scene is entered; paused and silent while no visible scene reaches it; **as loud as its scene is visible** (`vol` × the fade's weight), so a crossfade is one of sound too. One texture on the GPU however long the file. Not scrubbable (`@`) — that is what `frames` is for. |
-| **Clip / Decoder** | The seam moving pictures enter through (`src/clip.rs`). A **Clip** *plays* — restart, pause, volume, `done`, "a new frame, if any" — and keeps its own audio/video sync; a **Decoder** opens one. The core knows the two traits and nothing else; `vybe-video` implements them with GStreamer. Two **paces**: *live* (own clock, sound, newest frame) and *offline* (headless: silent, the exact frame for the asked time). |
+| **Clip / Decoder** | The seam moving pictures enter through (`crates/vybe-sketch/src/clip.rs`). A **Clip** *plays* — restart, pause, volume, `done`, "a new frame, if any" — and keeps its own audio/video sync; a **Decoder** opens one. The core knows the two traits and nothing else; `vybe-video` implements them with GStreamer. Two **paces**: *live* (own clock, sound, newest frame) and *offline* (headless: silent, the exact frame for the asked time). |
 | **composition** | `a + b` stacks (right on top), `a * x` is opacity, `a @ x` positions a sequence in time (0..1), `a add` sums light instead of covering. Plain geometry stacked `over` still folds into one pass. |
 | **effect** | A GPU pass a node is wired into with `\|`: `\| feedback decay .3 angle .2 scale .9`. |
 | **leaf** | `name = rust <fn>` — the escape hatch: anything that needs a `for` or a mutable list, written in Rust, returning a texture. Leaves never contain chains; chains never contain closures. (Parsed today; draws with `Draw`.) |
@@ -27,7 +27,7 @@ The *why* lives in [README.md](../README.md); settled decisions in
 | **objects** | The small stateful things behaviour is made of, std-only, advanced by an explicit `dt`: **Gate** (a debounced boolean: levels `on`/`off`, edges `rose`/`fell`), **Ramp** (0..1 pushed by a gate; linear and clamped, so it reaches its ends *exactly*), **Fader** (which scene shows, which is leaving; weights sum to 1). Shared by every front-end. |
 | **hot reload** | `vybe run` watches the patch's file and swaps in each save without restarting the performance (`Player::reload`). State is carried over **by name** — the same rule as **key = identity**, on the CPU side: gates, ramps, playheads, the showing scene. A broken save changes nothing: the last good patch plays on. |
 | **diagnostic** | A finding of `parse`/`check`, tied to a line, carrying its next step (`did you mean`, the `ffmpeg` line). Errors teach. |
-| **kata pair** | The same picture as an `.rs` chain and a `.vy` patch, rendered headless and compared pixel for pixel (`tests/pairs.rs`) — the only thing that keeps the two front-ends from drifting. |
+| **kata pair** | The same picture as an `.rs` chain and a `.vy` patch, rendered headless and compared pixel for pixel (`crates/vybe-sketch/tests/pairs.rs`) — the only thing that keeps the two front-ends from drifting. |
 
 ## The stage (where the picture meets the world)
 
@@ -105,14 +105,15 @@ The *why* lives in [README.md](../README.md); settled decisions in
 
 | Term | Meaning |
 |------|---------|
-| **core** | The `vybe` lib — "don't touch it". Creating happens in sketches only (the Processing model, born on day 1). |
-| **the four modules** | One module per architecture layer: `sugar` (the chains) · `recipe` (the AST) · `gpu` (all of wgpu) · `shell` (the winit loop). |
-| **sketch / kata** | One runnable example in `examples/*.rs` — short, readable, only the visual. Each kata pulls exactly one new capability and leaves a design lesson. |
+| **core** | The `vybe` package, at the repo root: device bring-up, bind groups, passes, targets and the headless frame. Depends on wgpu and bytemuck; opens no window, owns no loop, knows no file format. What every crate of the set stands on. |
+| **sugar / standard addon** | `vybe-sketch`, in `crates/`: the chains, the patch, their window and loop — "don't touch it"; creating happens in sketches only (the Processing model, born on day 1). A *standard addon* ships with the core, under its licence and in its release. |
+| **the four modules** | The sugar's spine, one module per architecture layer: `sugar` (the chains) · `recipe` (the AST) · `gpu` (the node list, on the core) · `shell` (the winit loop). |
+| **sketch / kata** | One runnable example in `crates/vybe-sketch/examples/*.rs` — short, readable, only the visual. Each kata pulls exactly one new capability and leaves a design lesson. |
 | **ping-pong** | Two signal textures alternating read/write each frame. The hidden machinery behind the `decay` knob. |
 | **frame block** | `group(0)` uniforms: resolution, mouse, time — rewritten 60×/s, shared by every pass. |
 | **stroke knobs** | `group(1)` uniforms: one stroke's knobs. **Live**: refreshed from the recipe every frame (a handful of floats), so front-ends — panel now; MIDI/OSC/scripts later — retune a running sketch. The frame/stroke split still keeps per-frame traffic tiny. |
 | **Overlay** | The one seam for front-ends drawn over a running sketch: sees events first, paints over the finished frame. The core knows this trait and nothing else — no UI library ever touches the engine. |
-| **tweak panel** | The first Overlay: one slider per `tune()`d knob, nothing else (`src/tweak.rs`, feature `tweak`, zero cost by default). egui core + egui-winit from crates; the *renderer* is ours (~150 lines on our wgpu), because egui-wgpu pins wgpu 29 while the core rides 30. |
+| **tweak panel** | The first Overlay: one slider per `tune()`d knob, nothing else (`crates/vybe-sketch/src/tweak.rs`, feature `tweak`, zero cost by default). egui core + egui-winit from crates; the *renderer* is ours (~150 lines on our wgpu), because egui-wgpu pins wgpu 29 while the core rides 30. |
 | **instancing** | One draw call, many instances; each grid cell (or particle) derives from the instance index alone. No vertex or instance buffers are ever uploaded. |
 | **compute step** | The GPU simulation pass for `Particles`: one compute invocation per particle integrates its state in a storage buffer each frame (`particles.wgsl`). The buffer stays on the GPU; the draw reads the same buffer the step wrote. |
 | **SDF circle** | The circle is cut from a quad in the fragment shader by a signed-distance function — anti-aliasing (and the `soft` knob) for free. |

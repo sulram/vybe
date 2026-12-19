@@ -5,7 +5,7 @@
 //!
 //! Run with:  cargo run --example dots_tune
 
-use vybe::*;
+use vybe_sketch::*;
 
 fn main() {
     live(|| {

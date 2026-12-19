@@ -3065,13 +3065,7 @@ name = "vybe"
 version = "0.0.2"
 dependencies = [
  "bytemuck",
- "egui",
- "egui-winit",
- "png",
- "pollster",
- "vybe",
  "wgpu",
- "winit",
 ]
 
 [[package]]
@@ -3080,10 +3074,14 @@ version = "0.0.2"
 dependencies = [
  "clap",
  "keystone",
- "vybe",
  "vybe-remote",
+ "vybe-sketch",
  "vybe-video",
 ]
+
+[[package]]
+name = "vybe-host"
+version = "0.0.2"
 
 [[package]]
 name = "vybe-io"
@@ -3097,8 +3095,22 @@ name = "vybe-remote"
 version = "0.0.2"
 dependencies = [
  "keystone",
- "vybe",
  "vybe-io",
+ "vybe-sketch",
+]
+
+[[package]]
+name = "vybe-sketch"
+version = "0.0.2"
+dependencies = [
+ "bytemuck",
+ "egui",
+ "egui-winit",
+ "png",
+ "pollster",
+ "vybe",
+ "vybe-sketch",
+ "winit",
 ]
 
 [[package]]
@@ -3107,7 +3119,7 @@ version = "0.0.2"
 dependencies = [
  "gstreamer",
  "gstreamer-app",
- "vybe",
+ "vybe-sketch",
 ]
 
 [[package]]

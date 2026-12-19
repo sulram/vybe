@@ -1,6 +1,7 @@
 # One workspace, crates cut by DEPENDENCY, not by platform (DECISIONS
-# 2026-09-20): the core stays wgpu + winit; whatever drags in a heavier or
-# stranger dependency (OSC, a CLI, a file format) is a crate beside it.
+# 2026-09-20): the root package is the core, on wgpu and bytemuck alone; the
+# sugar (vybe-sketch) and whatever drags in a heavier or stranger dependency
+# (a window, OSC, a CLI, a file format) is a crate beside it.
 [workspace]
 members = ["crates/*"]
 
@@ -9,36 +10,18 @@ name = "vybe"
 version = "0.0.2"
 edition = "2024"
 rust-version = "1.85"
-description = "Sovereign creative-coding engine on Rust + wgpu (WebGPU) — one core, many front-ends; the patch is the product, the chain is how it is born."
+description = "The core of the vybe creative-coding set on Rust + wgpu (WebGPU): device bring-up, bind groups, passes and targets. Opens no window, owns no loop."
 authors = ["Marlus Araujo <mar251@gmail.com>"]
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/sulram/vybe"
 readme = "README.md"
 keywords = ["creative-coding", "graphics", "wgpu", "webgpu", "generative-art"]
 categories = ["rendering", "visualization", "multimedia"]
-# Ship only what a consumer needs; dev docs and infra stay in the repo.
-exclude = [".github/", "docs/", "editors/", "scripts/", "AGENTS.md", "CLAUDE.md", "rustfmt.toml"]
+# Ship only what a consumer needs; dev docs, infra and the patches stay in the repo.
+exclude = [".github/", "docs/", "editors/", "examples/", "scripts/", "AGENTS.md", "CLAUDE.md", "rustfmt.toml"]
 
+# Every dependency here is a version anchor for the crates around the core:
+# they reach wgpu and bytemuck through `vybe::wgpu` and `vybe::bytemuck`.
 [dependencies]
 wgpu = "30"
-winit = "0.30"
-pollster = "0.4"       # blocks on wgpu's async without pulling a whole runtime
-bytemuck = { version = "1", features = ["derive"] } # structs -> bytes for the GPU
-png = "0.18"           # frames() in, headless render out — the core's only file format
-
-# The tweak panel (feature-gated; zero cost in default builds). egui core is
-# pure math and egui-winit matches our winit; the RENDERER is ours (tweak.rs),
-# because egui-wgpu pins wgpu 29 while the core rides 30.
-egui = { version = "0.35", features = ["bytemuck"], optional = true }
-egui-winit = { version = "0.35", optional = true }
-
-[features]
-# The knobs panel over live() sketches. tune()/live() are always available;
-# the feature only adds the UI that turns them.
-tweak = ["dep:egui", "dep:egui-winit"]
-
-[dev-dependencies]
-# The workshop always has the panel: this self-dependency turns `tweak` on
-# for examples and tests only. The lib itself — and anyone depending on it —
-# stays egui-free; dev-dependencies never leak downstream.
-vybe = { path = ".", features = ["tweak"] }
+bytemuck = "1"

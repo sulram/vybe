@@ -5,7 +5,7 @@
 //! (GPIO joins it when a work runs on a Pi.)
 //!
 //! This crate knows sockets and nothing of pictures. It plugs into the engine
-//! from outside, through `vybe::input::Binding` — see `vybe-remote` for the
+//! from outside, through `vybe_sketch::input::Binding` — see `vybe-remote` for the
 //! glue. `rosc` does the wire format and never leaks past this file.
 
 use std::io;

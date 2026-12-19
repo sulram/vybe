@@ -7,7 +7,7 @@
 //!
 //! Run with:  cargo run --example particles_swarm --release
 
-use vybe::*;
+use vybe_sketch::*;
 
 fn main() {
     particles(80_000)

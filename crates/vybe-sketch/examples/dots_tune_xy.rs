@@ -9,7 +9,7 @@
 //! Run with:  cargo run --example dots_tune_xy
 //! (Drag x / y to move the focus; reach / burst shape it.)
 
-use vybe::*;
+use vybe_sketch::*;
 
 fn main() {
     live(|| {

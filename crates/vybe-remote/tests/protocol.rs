@@ -5,10 +5,10 @@
 use std::net::SocketAddr;
 use std::time::Duration;
 
-use vybe::input::{Binding, Inputs, Io, Value};
-use vybe::stage::Warp;
-use vybe::tune;
 use vybe_remote::{Face, Peer, corner_tune, shape_tune};
+use vybe_sketch::input::{Binding, Inputs, Io, Value};
+use vybe_sketch::stage::Warp;
+use vybe_sketch::tune;
 
 /// One side of the conversation: a binding plus the state a stage would own.
 struct Side<B: Binding> {

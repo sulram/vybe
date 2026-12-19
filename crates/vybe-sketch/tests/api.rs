@@ -3,7 +3,7 @@
 //! CI can't run them; we exercise everything up to them — building every chain
 //! kind, and the `tune()` knob registry, which is std-only and observable.
 
-use vybe::*;
+use vybe_sketch::*;
 
 fn approx(a: f32, b: f32) -> bool {
     (a - b).abs() < 1e-6

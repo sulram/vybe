@@ -26,6 +26,13 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use bytemuck::Zeroable;
+use vybe::bind::{
+    linear_clamp_sampler, sampled_group, sampled_layout, sampler_entry, texture_entry,
+    uniform_buffer, uniform_entry,
+};
+use vybe::pass::{self, additive_blend, bufferless_pipeline, over_blend};
+use vybe::target::{self, Capture};
+use vybe::wgpu;
 use winit::window::Window;
 
 use crate::media::{self, Pixels};
@@ -36,9 +43,6 @@ use crate::sugar::{Blend, Osc, Swirl};
 /// Signal format: float16 per channel, like Braid/Satin. HDR headroom so the
 /// feedback can accumulate without clipping too early.
 const SIGNAL_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
-
-/// What a headless frame is written as: 8-bit sRGB, ready to be a PNG.
-const CAPTURE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
 
 // ---------------------------------------------------------------------------
 // Uniform blocks — the data bridge recipe -> shader.
@@ -325,9 +329,9 @@ impl Kit {
                 texture_entry(3),
             ],
         });
-        let sampled_layout = sampled_bind_group_layout(device);
+        let sampled_layout = sampled_layout(device);
 
-        let shape_pipeline = make_pipeline(
+        let shape_pipeline = bufferless_pipeline(
             device,
             &shader("shape.wgsl", include_str!("shaders/shape.wgsl")),
             &[&frame_layout, &stroke_layout],
@@ -336,7 +340,7 @@ impl Kit {
             Some(wgpu::BlendState::ALPHA_BLENDING),
             "shape pipeline",
         );
-        let feedback_pipeline = make_pipeline(
+        let feedback_pipeline = bufferless_pipeline(
             device,
             &shader("feedback.wgsl", include_str!("shaders/feedback.wgsl")),
             &[&frame_layout, &feedback_layout],
@@ -346,7 +350,7 @@ impl Kit {
         );
         let composite = shader("composite.wgsl", include_str!("shaders/composite.wgsl"));
         let mix_pipeline = |blend, label| {
-            make_pipeline(
+            bufferless_pipeline(
                 device,
                 &composite,
                 &[&sampled_layout],
@@ -357,7 +361,7 @@ impl Kit {
         };
         let add_pipeline = mix_pipeline(Blend::Add, "composite pipeline (add)");
         let over_pipeline = mix_pipeline(Blend::Over, "composite pipeline (over)");
-        let image_pipeline = make_pipeline(
+        let image_pipeline = bufferless_pipeline(
             device,
             &shader("image.wgsl", include_str!("shaders/image.wgsl")),
             &[&frame_layout, &sampled_layout],
@@ -377,7 +381,7 @@ impl Kit {
             add_pipeline,
             over_pipeline,
             image_pipeline,
-            sampler: make_linear_clamp_sampler(device),
+            sampler: linear_clamp_sampler(device),
         }
     }
 
@@ -592,7 +596,7 @@ impl Sampled {
                 .views()
                 .iter()
                 .map(|view| {
-                    sampled_bind_group(device, &kit.sampled_layout, view, &kit.sampler, uniforms)
+                    sampled_group(device, &kit.sampled_layout, view, &kit.sampler, uniforms)
                 })
                 .collect();
         }
@@ -871,7 +875,7 @@ impl Engine {
                     bgs: texs
                         .iter()
                         .map(|t| {
-                            sampled_bind_group(
+                            sampled_group(
                                 &self.device,
                                 &self.kit.sampled_layout,
                                 &t.view,
@@ -1025,7 +1029,7 @@ impl Engine {
             match &mut rest[0].kind {
                 Kind::Shapes { shapes, target } => {
                     shapes.refresh(queue); // knobs are live
-                    let mut pass = begin_pass(encoder, target, "shapes pass", clear);
+                    let mut pass = pass::begin(encoder, target, "shapes pass", clear);
                     shapes.draw(&mut pass, kit, frame_bg);
                 }
                 Kind::Feedback {
@@ -1034,13 +1038,13 @@ impl Engine {
                     shapes.refresh(queue); // knobs are live
                     // Pass 1: the chain's geometry -> the source signal.
                     {
-                        let mut pass = begin_pass(encoder, &targets.source, "source pass", clear);
+                        let mut pass = pass::begin(encoder, &targets.source, "source pass", clear);
                         shapes.draw(&mut pass, kit, frame_bg);
                     }
                     // Pass 2: swirl(previous) + source -> the next signal.
                     {
                         let mut pass =
-                            begin_pass(encoder, targets.ping_pong.write(), "feedback pass", clear);
+                            pass::begin(encoder, targets.ping_pong.write(), "feedback pass", clear);
                         pass.set_pipeline(&kit.feedback_pipeline);
                         pass.set_bind_group(0, frame_bg, &[]);
                         pass.set_bind_group(1, &targets.feedback_bgs[targets.ping_pong.front], &[]);
@@ -1058,7 +1062,7 @@ impl Engine {
                     uniforms,
                     target,
                 } => {
-                    let mut pass = begin_pass(encoder, target, "image pass", clear);
+                    let mut pass = pass::begin(encoder, target, "image pass", clear);
                     // An empty sequence draws nothing (Principle 2).
                     if !bgs.is_empty() {
                         let index = image.index.min(bgs.len() - 1);
@@ -1097,7 +1101,7 @@ impl Engine {
                             *picture = Some(match reuse {
                                 Some(kept) => kept,
                                 None => StreamPicture {
-                                    bg: sampled_bind_group(
+                                    bg: sampled_group(
                                         device,
                                         &kit.sampled_layout,
                                         &texture.create_view(&Default::default()),
@@ -1112,7 +1116,7 @@ impl Engine {
                             *picture = reuse;
                         }
                     }
-                    let mut pass = begin_pass(encoder, target, "stream pass", clear);
+                    let mut pass = pass::begin(encoder, target, "stream pass", clear);
                     // Until its first frame arrives a clip draws nothing.
                     if let Some(picture) = picture {
                         let quad = fit_quad(
@@ -1131,7 +1135,7 @@ impl Engine {
                     // One pass draws the inputs bottom to top — the compositor
                     // is composite.wgsl, each input drawn with the pipeline for
                     // its own blend (over by alpha, or additive glow).
-                    let mut pass = begin_pass(encoder, target, "mix pass", clear);
+                    let mut pass = pass::begin(encoder, target, "mix pass", clear);
                     for input in inputs.iter_mut() {
                         let layer = LayerUniforms {
                             alpha: input.alpha,
@@ -1240,7 +1244,7 @@ impl Presenter {
                 source: wgpu::ShaderSource::Wgsl(include_str!("shaders/present.wgsl").into()),
             });
         Self {
-            pipeline: make_pipeline(
+            pipeline: bufferless_pipeline(
                 &engine.device,
                 &shader,
                 &[&engine.kit.sampled_layout],
@@ -1275,7 +1279,7 @@ impl Presenter {
         } else {
             wgpu::Color::BLACK
         };
-        let mut pass = begin_pass(encoder, view, "present pass", clear);
+        let mut pass = pass::begin(encoder, view, "present pass", clear);
         let Some(picture) = engine.nodes.last() else {
             return;
         };
@@ -1298,35 +1302,6 @@ impl Presenter {
         }
         pass.draw(0..6, 0..1);
     }
-}
-
-/// Brings up a device. With a `surface` the adapter is one that can present to
-/// it; without, any adapter will do (headless).
-async fn request_device(
-    instance: &wgpu::Instance,
-    surface: Option<&wgpu::Surface<'_>>,
-) -> (wgpu::Adapter, wgpu::Device, wgpu::Queue) {
-    let adapter = instance
-        .request_adapter(&wgpu::RequestAdapterOptions {
-            power_preference: wgpu::PowerPreference::HighPerformance,
-            compatible_surface: surface,
-            force_fallback_adapter: false,
-            apply_limit_buckets: false,
-        })
-        .await
-        .expect("no compatible GPU adapter");
-    let (device, queue) = adapter
-        .request_device(&wgpu::DeviceDescriptor {
-            label: Some("vybe device"),
-            required_features: wgpu::Features::empty(),
-            required_limits: wgpu::Limits::default(),
-            experimental_features: wgpu::ExperimentalFeatures::disabled(),
-            memory_hints: wgpu::MemoryHints::default(),
-            trace: wgpu::Trace::Off,
-        })
-        .await
-        .expect("failed to request device");
-    (adapter, device, queue)
 }
 
 // ---------------------------------------------------------------------------
@@ -1390,7 +1365,7 @@ impl State {
 
         let instance = wgpu::Instance::default();
         let surface = instance.create_surface(window.clone()).unwrap();
-        let (adapter, device, queue) = request_device(&instance, Some(&surface)).await;
+        let (adapter, device, queue) = vybe::device::request(&instance, Some(&surface)).await;
 
         // Configure the window's swapchain.
         let caps = surface.get_capabilities(&adapter);
@@ -1551,13 +1526,8 @@ impl State {
 pub(crate) struct Headless {
     engine: Engine,
     presenter: Presenter,
-    frame: wgpu::Texture,
-    view: wgpu::TextureView,
-    readback: wgpu::Buffer,
-    /// The output's size — the picture's own may differ (see [`Headless::new`]).
-    size: [u32; 2],
-    /// Row stride of the readback buffer (wgpu aligns copies to 256 bytes).
-    stride: u32,
+    /// The output — the picture's own size may differ (see [`Headless::new`]).
+    capture: Capture,
 }
 
 impl Headless {
@@ -1571,43 +1541,18 @@ impl Headless {
         picture: Option<[u32; 2]>,
         keep_alpha: bool,
     ) -> Self {
-        let (width, height) = (width.max(1), height.max(1));
         let instance = wgpu::Instance::default();
-        let (_, device, queue) = pollster::block_on(request_device(&instance, None));
+        let (_, device, queue) = pollster::block_on(vybe::device::request(&instance, None));
+        let capture = Capture::new(&device, width, height);
 
-        let frame = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("headless frame"),
-            size: wgpu::Extent3d {
-                width,
-                height,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: CAPTURE_FORMAT,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-            view_formats: &[],
-        });
-        let stride = (4 * width).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
-        let readback = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("headless readback"),
-            size: u64::from(stride) * u64::from(height),
-            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-            mapped_at_creation: false,
-        });
-
+        let [width, height] = capture.size();
         let [picture_w, picture_h] = picture.unwrap_or([width, height]);
         let engine = Engine::new(device, queue, picture_w.max(1), picture_h.max(1));
-        let presenter = Presenter::new(&engine, CAPTURE_FORMAT, keep_alpha);
+        let presenter = Presenter::new(&engine, Capture::FORMAT, keep_alpha);
         Self {
-            size: [width, height],
-            view: frame.create_view(&wgpu::TextureViewDescriptor::default()),
-            frame,
             engine,
             presenter,
-            readback,
-            stride,
+            capture,
         }
     }
 
@@ -1623,7 +1568,6 @@ impl Headless {
     /// must be rendered even when only some are kept — a feedback loop is the
     /// sum of its past.
     pub(crate) fn render(&mut self, time: f32, dt: f32, capture: bool) -> Option<Pixels> {
-        let [width, height] = self.size;
         let mut encoder =
             self.engine
                 .device
@@ -1632,61 +1576,19 @@ impl Headless {
                 });
         self.engine.render(&mut encoder, time, dt);
         self.presenter
-            .present(&self.engine, &mut encoder, &self.view, None);
+            .present(&self.engine, &mut encoder, self.capture.view(), None);
         if capture {
-            encoder.copy_texture_to_buffer(
-                wgpu::TexelCopyTextureInfo {
-                    texture: &self.frame,
-                    mip_level: 0,
-                    origin: wgpu::Origin3d::ZERO,
-                    aspect: wgpu::TextureAspect::All,
-                },
-                wgpu::TexelCopyBufferInfo {
-                    buffer: &self.readback,
-                    layout: wgpu::TexelCopyBufferLayout {
-                        offset: 0,
-                        bytes_per_row: Some(self.stride),
-                        rows_per_image: Some(height),
-                    },
-                },
-                wgpu::Extent3d {
-                    width,
-                    height,
-                    depth_or_array_layers: 1,
-                },
-            );
+            self.capture.copy(&mut encoder);
         }
         self.engine.queue.submit(Some(encoder.finish()));
         if !capture {
             return None;
         }
-
-        let slice = self.readback.slice(..);
-        slice.map_async(wgpu::MapMode::Read, |result| {
-            result.expect("failed to map the readback buffer");
-        });
-        self.engine
-            .device
-            .poll(wgpu::PollType::Wait {
-                submission_index: None,
-                timeout: None,
-            })
-            .expect("device lost while reading a frame back");
-        let rgba = {
-            let mapped = slice
-                .get_mapped_range()
-                .expect("readback buffer is not mapped");
-            mapped
-                .chunks_exact(self.stride as usize)
-                .flat_map(|row| &row[..4 * width as usize])
-                .copied()
-                .collect()
-        };
-        self.readback.unmap();
+        let [width, height] = self.capture.size();
         Some(Pixels {
             width,
             height,
-            rgba,
+            rgba: self.capture.read(&self.engine.device),
         })
     }
 }
@@ -1734,7 +1636,7 @@ impl PointsPass {
         }
         // Pass 2: draw the cloud, one instanced quad per particle.
         {
-            let mut pass = begin_pass(encoder, target, "points pass", clear);
+            let mut pass = pass::begin(encoder, target, "points pass", clear);
             pass.set_pipeline(&self.render_pipeline);
             pass.set_bind_group(0, frame_bg, &[]);
             pass.set_bind_group(1, &self.render_particles_bg, &[]);
@@ -1884,7 +1786,7 @@ fn build_points(
         label: Some("points.wgsl"),
         source: wgpu::ShaderSource::Wgsl(include_str!("shaders/points.wgsl").into()),
     });
-    let render_pipeline = make_pipeline(
+    let render_pipeline = bufferless_pipeline(
         device,
         &points_shader,
         &[frame_layout, &render_particles_layout],
@@ -1933,105 +1835,14 @@ fn build_strokes(
         .collect()
 }
 
-/// The linear-clamp sampler shared by every pass that samples a signal.
-fn make_linear_clamp_sampler(device: &wgpu::Device) -> wgpu::Sampler {
-    device.create_sampler(&wgpu::SamplerDescriptor {
-        label: Some("linear clamp"),
-        address_mode_u: wgpu::AddressMode::ClampToEdge,
-        address_mode_v: wgpu::AddressMode::ClampToEdge,
-        address_mode_w: wgpu::AddressMode::ClampToEdge,
-        mag_filter: wgpu::FilterMode::Linear,
-        min_filter: wgpu::FilterMode::Linear,
-        ..Default::default()
-    })
-}
-
-/// Additive blend: `src + dst`. Crowds and stacked layers glow instead of
-/// occluding — black adds nothing, so what's beneath shows through.
-fn additive_blend() -> wgpu::BlendState {
-    let add = wgpu::BlendComponent {
-        src_factor: wgpu::BlendFactor::One,
-        dst_factor: wgpu::BlendFactor::One,
-        operation: wgpu::BlendOperation::Add,
-    };
-    wgpu::BlendState {
-        color: add,
-        alpha: add,
-    }
-}
-
 /// The compositor's blend state for a [`Blend`] mode. Signal textures are
 /// premultiplied (geometry drawn with alpha onto transparent black), which is
 /// what lets `over` read straight off them: `src + dst*(1 - src.a)`.
 fn blend_state(blend: Blend) -> wgpu::BlendState {
     match blend {
         Blend::Add => additive_blend(),
-        Blend::Over => {
-            let over = wgpu::BlendComponent {
-                src_factor: wgpu::BlendFactor::One,
-                dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
-                operation: wgpu::BlendOperation::Add,
-            };
-            wgpu::BlendState {
-                color: over,
-                alpha: over,
-            }
-        }
+        Blend::Over => over_blend(),
     }
-}
-
-/// A small uniform buffer holding `value`, rewritable later.
-fn uniform_buffer<T: bytemuck::Pod>(
-    device: &wgpu::Device,
-    queue: &wgpu::Queue,
-    label: &str,
-    value: &T,
-) -> wgpu::Buffer {
-    let buffer = device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some(label),
-        size: std::mem::size_of::<T>() as u64,
-        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-        mapped_at_creation: false,
-    });
-    queue.write_buffer(&buffer, 0, bytemuck::bytes_of(value));
-    buffer
-}
-
-/// The layout of everything that samples a signal: the texture, its sampler,
-/// and one small uniform block (a layer's opacity, an image's quad, the warp).
-fn sampled_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
-    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some("sampled bind group layout"),
-        entries: &[texture_entry(0), sampler_entry(1), uniform_entry(2)],
-    })
-}
-
-/// Sample `view` through `sampler`, with `uniforms` beside it.
-fn sampled_bind_group(
-    device: &wgpu::Device,
-    layout: &wgpu::BindGroupLayout,
-    view: &wgpu::TextureView,
-    sampler: &wgpu::Sampler,
-    uniforms: &wgpu::Buffer,
-) -> wgpu::BindGroup {
-    device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("sampled bind group"),
-        layout,
-        entries: &[
-            wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::TextureView(view),
-            },
-            wgpu::BindGroupEntry {
-                binding: 1,
-                resource: wgpu::BindingResource::Sampler(sampler),
-            },
-            wgpu::BindGroupEntry {
-                binding: 2,
-                resource: uniforms.as_entire_binding(),
-            },
-        ],
-    })
 }
 
 /// The size-dependent feedback resources: source + ping-pong textures, and
@@ -2088,130 +1899,5 @@ fn make_signal_texture(
     height: u32,
     label: &str,
 ) -> wgpu::TextureView {
-    let tex = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some(label),
-        size: wgpu::Extent3d {
-            width,
-            height,
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: SIGNAL_FORMAT,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
-        view_formats: &[],
-    });
-    tex.create_view(&wgpu::TextureViewDescriptor::default())
-}
-
-// ---------------------------------------------------------------------------
-// wgpu boilerplate helpers — cut repetition, keep the core readable.
-// ---------------------------------------------------------------------------
-
-/// A render pass that clears `view` to `clear` and draws into it. Nodes clear
-/// to *transparent* black so their empty regions carry no coverage — that's
-/// what lets an `over` blend reveal the worlds beneath.
-fn begin_pass<'a>(
-    encoder: &'a mut wgpu::CommandEncoder,
-    view: &'a wgpu::TextureView,
-    label: &str,
-    clear: wgpu::Color,
-) -> wgpu::RenderPass<'a> {
-    encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-        label: Some(label),
-        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-            view,
-            resolve_target: None,
-            ops: wgpu::Operations {
-                load: wgpu::LoadOp::Clear(clear),
-                store: wgpu::StoreOp::Store,
-            },
-            depth_slice: None,
-        })],
-        depth_stencil_attachment: None,
-        timestamp_writes: None,
-        occlusion_query_set: None,
-        multiview_mask: None,
-    })
-}
-
-fn uniform_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
-    wgpu::BindGroupLayoutEntry {
-        binding,
-        // Shape strokes read their knobs in the vertex stage too.
-        visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
-        ty: wgpu::BindingType::Buffer {
-            ty: wgpu::BufferBindingType::Uniform,
-            has_dynamic_offset: false,
-            min_binding_size: None,
-        },
-        count: None,
-    }
-}
-
-fn texture_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
-    wgpu::BindGroupLayoutEntry {
-        binding,
-        visibility: wgpu::ShaderStages::FRAGMENT,
-        ty: wgpu::BindingType::Texture {
-            sample_type: wgpu::TextureSampleType::Float { filterable: true },
-            view_dimension: wgpu::TextureViewDimension::D2,
-            multisampled: false,
-        },
-        count: None,
-    }
-}
-
-fn sampler_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
-    wgpu::BindGroupLayoutEntry {
-        binding,
-        visibility: wgpu::ShaderStages::FRAGMENT,
-        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-        count: None,
-    }
-}
-
-/// Creates a bufferless render pipeline (vs `vs` + fs `fs`, no vertex buffer —
-/// vertices come from the vertex/instance indices alone).
-fn make_pipeline(
-    device: &wgpu::Device,
-    shader: &wgpu::ShaderModule,
-    bind_group_layouts: &[&wgpu::BindGroupLayout],
-    target_format: wgpu::TextureFormat,
-    blend: Option<wgpu::BlendState>,
-    label: &str,
-) -> wgpu::RenderPipeline {
-    let groups: Vec<Option<&wgpu::BindGroupLayout>> =
-        bind_group_layouts.iter().map(|l| Some(*l)).collect();
-    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-        label: Some(label),
-        bind_group_layouts: &groups,
-        immediate_size: 0,
-    });
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some(label),
-        layout: Some(&layout),
-        vertex: wgpu::VertexState {
-            module: shader,
-            entry_point: Some("vs"),
-            buffers: &[],
-            compilation_options: Default::default(),
-        },
-        fragment: Some(wgpu::FragmentState {
-            module: shader,
-            entry_point: Some("fs"),
-            targets: &[Some(wgpu::ColorTargetState {
-                format: target_format,
-                blend,
-                write_mask: wgpu::ColorWrites::ALL,
-            })],
-            compilation_options: Default::default(),
-        }),
-        primitive: wgpu::PrimitiveState::default(),
-        depth_stencil: None,
-        multisample: wgpu::MultisampleState::default(),
-        multiview_mask: None,
-        cache: None,
-    })
+    target::sampled(device, width, height, SIGNAL_FORMAT, label)
 }

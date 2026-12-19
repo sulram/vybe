@@ -9,6 +9,6 @@ repository = "https://github.com/sulram/vybe"
 publish = false
 
 [dependencies]
-vybe = { path = "../.." }
+vybe-sketch = { path = "../vybe-sketch" }
 vybe-io = { path = "../vybe-io" }
 keystone = { path = "../keystone" }
