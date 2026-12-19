@@ -35,7 +35,7 @@ pub mod tune;
 #[cfg(feature = "tweak")]
 mod tweak;
 
-pub use input::{Key, Rect, arrows_nudge, mouse_drag};
+pub use input::{Key, Rect, arrows_nudge, key_input, mouse_drag};
 pub use stage::Stage;
 pub use sugar::*;
 pub use tune::{key_cycle, tune};

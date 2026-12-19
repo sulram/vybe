@@ -49,10 +49,9 @@ settled decisions in [DECISIONS.md](docs/DECISIONS.md); what we intend to build 
 - Run a patch: `cargo run -p vybe-cli -- run examples/patches/<name>/<name>.vy`
   — it hot-reloads on save, keeping state by name; a broken save keeps the last good patch
   (`hello`, `trails`, `stack`, `scenes`, `map-cube`, `map-screen`, `map-show`)
-- Two windows (face + remote): `scripts/face-and-remote.sh [patch] [run flags]`
-  (default: `map-cube`; closing either window stops both). `F` in the remote =
-  face fullscreen (saved in `keystone.json` with `S`); `vybe run --fullscreen`
-  forces it; Escape leaves it.
+- `vybe run` is the author's preview: the picture at rest, in a window. The
+  keystone, fullscreen on a wall and the remote of a patch's `out` line belong
+  to a player — a program built on `vybe-sketch`, outside this repository.
 - A picture with its own size: `out … picture WxH` — renders at that size, the
   keystone's corners are ITS corners. Mapping examples paint a background, so
   the picture's edge is visible against the projector's black.
@@ -91,12 +90,7 @@ settled decisions in [DECISIONS.md](docs/DECISIONS.md); what we intend to build 
   - `crates/vybe-cli` (`vybe run|render|check|api`; clap)
   - `crates/vybe-video` (video WITH SOUND via GStreamer — a system library:
     `brew install gstreamer`; `vybe-cli --no-default-features` builds without it)
-  - `crates/vybe-io` (OSC over UDP; rosc) · `crates/keystone` (the calibration
-    file; depends on nothing) · `crates/vybe-remote` (the OSC protocol, both
-    ends, + the remote sketch)
-  - `crates/vybe-host` (the daemon: boots into the default project, supervises
-    the engine, serves the control API the web admin speaks; the OS/appliance
-    side — image, firstboot, naming, fleet — lives in tekne-studio/vybe-pi)
+  - `crates/vybe-io` (OSC over UDP; rosc)
 - **Integrations enter through seams, never through the core**: one trait or
   registry inside the engine (`Binding`, `Overlay`, `tune`); library glue
   behind it, in its own crate. No `cfg` sprawl, no third-party types in core

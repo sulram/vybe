@@ -1,7 +1,7 @@
 //! `vybe` — the patch's command line.
 //!
 //!   vybe check  face.vy                     read it for mistakes (no GPU)
-//!   vybe run    face.vy --key space=/hands  play it in a window; edit the file and it follows
+//!   vybe run    face.vy --key space=/hands  preview it in a window; edit the file and it follows
 //!   vybe render face.vy --at 0s,2s,4.5s --osc "/hands 1 @1s" --out frames/
 //!   vybe api                                the whole vocabulary, to paste into a model's context
 //!   vybe grammar                            the TextMate grammar, generated from that vocabulary
@@ -13,11 +13,9 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
-use keystone::Keystone;
-use vybe_remote::Face;
-use vybe_sketch::input::{Binding, Event, Io, Key, Value};
+use vybe_sketch::input::{Key, Value, key_input};
 use vybe_sketch::patch::{self, Patch, Player, Severity};
-use vybe_sketch::stage::{Render, Script, Stage, Warp};
+use vybe_sketch::stage::{Render, Script, Stage};
 
 #[derive(Parser)]
 #[command(name = "vybe", version, about = "Run, render and check .vy patches")]
@@ -28,15 +26,15 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Play a patch in a window; it reloads when the file is saved, keeping its
-    /// state (hot keys stand in for sensors)
+    /// Preview a patch in a window; it reloads when the file is saved, keeping
+    /// its state (hot keys stand in for sensors). The picture shows at rest:
+    /// the keystone and the remote of its `out` line belong to a player.
     Run {
         patch: PathBuf,
         /// Map a key onto an input while held: `--key space=/hands`
         #[arg(long = "key", value_name = "KEY=/ADDRESS")]
         keys: Vec<String>,
-        /// Open on the whole screen, borderless — whatever the saved mapping
-        /// says (Escape, or F in the remote, leaves it)
+        /// Open on the whole screen, borderless (Escape leaves it)
         #[arg(long)]
         fullscreen: bool,
     },
@@ -151,74 +149,38 @@ fn load(path: &Path) -> Result<Patch, String> {
     }
 }
 
-/// A patch's media and keystone paths are relative to its own folder.
+/// A patch's media paths are relative to its own folder.
 fn base_of(path: &Path) -> &Path {
     path.parent()
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or(Path::new("."))
 }
 
-/// The stage a patch plays on, with its `out` line honoured: `remote <port>`
-/// brings up the face's end of the protocol, `keystone <file>` is what it loads
-/// and saves. Without `listen` (headless) the keystone still applies — a render
-/// is what the wall will show — but it is fixed, and the network stays out.
-fn stage(path: &Path, patch: Patch, listen: bool) -> Result<Stage, String> {
-    let base = base_of(path);
-    let out = patch.out.clone();
-    // A window follows the file as it is edited; a render is one fixed take.
-    let player = Player::new(patch, base);
+/// The stage a patch previews on. `watch`: follow the file as it is edited —
+/// a window does, a render is one fixed take.
+fn stage(path: &Path, patch: Patch, watch: bool) -> Stage {
+    let player = Player::new(patch, base_of(path));
     #[cfg(feature = "video")]
     let player = match decoder() {
         Some(decoder) => player.decoder(decoder),
         None => player,
     };
-    let player = match listen {
+    let player = match watch {
         true => player.watch(path),
         false => player,
     };
-    let mut stage = player.stage().title(&format!(
+    player.stage().title(&format!(
         "vybe — {}",
         path.file_name().unwrap_or_default().to_string_lossy()
-    ));
-    if let Some(out) = out {
-        let keystone = out.keystone.map(|file| base.join(file));
-        // Uncalibrated, the picture rests contained in its output.
-        let output = out.size.unwrap_or([800, 800]);
-        let rest = Keystone {
-            output,
-            corners: stage.rest(output.map(|px| px as f32)).corners,
-            ..Keystone::default()
-        };
-        match out.remote {
-            Some(port) if listen => {
-                let picture = out.picture.unwrap_or(output);
-                stage = stage.with(Face::listen(port, keystone, rest, picture)?);
-                eprintln!("vybe: listening for OSC on port {port}");
-            }
-            _ => {
-                if let Some(file) = keystone {
-                    let keystone = Keystone::load_or(&file, rest).map_err(|e| e.to_string())?;
-                    stage = stage.with(Fixed(Warp {
-                        corners: keystone.corners,
-                        feather: keystone.feather,
-                    }));
-                }
-            }
-        }
-    }
-    Ok(stage)
+    ))
 }
 
 fn run(path: &Path, keys: &[String], fullscreen: bool) -> Result<(), String> {
-    let mut stage = stage(path, load(path)?, true)?.fullscreen(fullscreen);
+    let mut stage = stage(path, load(path)?, true).fullscreen(fullscreen);
     for mapping in keys {
         let bad = || format!("--key {mapping}: expected KEY=/ADDRESS, like `space=/hands`");
         let (key, address) = mapping.split_once('=').ok_or_else(bad)?;
-        let key = Key::parse(key).ok_or_else(bad)?;
-        stage = stage.with(KeyInput {
-            key,
-            address: address.to_owned(),
-        });
+        stage = stage.with(key_input(Key::parse(key).ok_or_else(bad)?, address));
     }
     stage.show();
     Ok(())
@@ -267,7 +229,7 @@ fn render(
     // Headless, the network stays out of it: inputs are the script's alone, so
     // the same command always renders the same pixels.
     let cues = osc.map(cues).transpose()?.unwrap_or_default();
-    let stage = stage(path, patch, false)?.with(Script::new(cues));
+    let stage = stage(path, patch, false).with(Script::new(cues));
     for frame in stage.render(&render)? {
         println!("{}", frame.display());
     }
@@ -298,39 +260,6 @@ fn cues(text: &str) -> Result<Vec<(f32, String, Value)>, String> {
             Ok((at, (*address).to_owned(), Value::parse(value)))
         })
         .collect()
-}
-
-/// A calibration that nobody is turning.
-struct Fixed(Warp);
-
-impl Binding for Fixed {
-    fn frame(&mut self, io: &mut Io<'_>) {
-        *io.warp = self.0;
-    }
-}
-
-/// A key held is an input at 1 — the laptop's stand-in for a sensor, so the
-/// patch reads `/hands` on the desk exactly as it will on the wall.
-struct KeyInput {
-    key: Key,
-    address: String,
-}
-
-impl Binding for KeyInput {
-    fn event(&mut self, event: &Event, io: &mut Io<'_>) {
-        if let Event::Key {
-            key,
-            pressed,
-            repeat: false,
-            ..
-        } = event
-        {
-            if *key == self.key {
-                let held = if *pressed { 1.0 } else { 0.0 };
-                io.inputs.set(&self.address, Value::Num(held));
-            }
-        }
-    }
 }
 
 #[cfg(test)]

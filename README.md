@@ -130,29 +130,12 @@ cargo run -p vybe-cli -- run examples/patches/stack/stack.vy       # + * add, an
 cargo run -p vybe-cli -- run examples/patches/scenes/scenes.vy     # scenes; hold SPACE
 ```
 
-**Two windows — a face and its remote.** The installation this engine is being
-built for projects onto a cube, one Raspberry Pi per face, calibrated from a
-laptop. Until the Pi arrives, both ends run side by side:
-
-```
-scripts/face-and-remote.sh                                             # a cube's square face
-scripts/face-and-remote.sh examples/patches/map-screen/map-screen.vy   # a 16:9 screen
-```
-
-Same tool, any shape. A patch says how big its picture is apart from the
-projector's output — `out window 1920x1200  picture 1200x1200` — and the four
-corners you drag are the corners *of that picture*; the face tells the remote its
-proportions, so nothing is configured twice. Close either window to stop both.
-
-(By hand: `cargo run -p vybe-cli -- run <patch>` for the face, `cargo run -p
-vybe-remote` for the remote. The script passes `vybe run` flags through:
-`scripts/face-and-remote.sh examples/patches/map-show/map-show.vy --key space=/hands`.)
-
-Drag a corner in the remote (or TAB + arrows; SHIFT = 10 px) and the face warps;
-`G`/`W`/`H` switch test patterns, SPACE returns to the show, `S` saves the
-keystone next to the patch, `R` re-reads it, `0` goes back to uncalibrated, and
-`F` sends the face fullscreen (borderless; saved with `S`, so a face on a wall
-opens that way — or force it with `vybe run … --fullscreen`; Escape leaves it). They speak OSC over UDP, so the face moves to
+**A picture with a size of its own.** A patch says how big its picture is apart
+from the projector's output — `out window 1920x1200  picture 1200x1200` — and
+names the calibration and the remote it answers to: `keystone <file>  remote
+<port>`. `vybe run` previews the picture at rest; a player built on `vybe-sketch`
+honours the rest of the line — the four corners, fullscreen, the remote over OSC —
+so a patch moves from the desk to
 another machine unchanged. The full piece: `examples/patches/map-show/` (run its
 `make-media.sh` once — vybe renders its own media).
 
@@ -181,10 +164,7 @@ node list, hidden) · `shell` (window) · `tweak` (the optional egui panel).
 
 Around it, a workspace of crates **cut by dependency, not by platform**:
 `vybe-cli` (the `vybe` command) · `vybe-video` (video with sound, through
-GStreamer) · `vybe-io` (OSC) · `vybe-remote` (the remote
-protocol, both ends, and the remote itself) · `vybe-host` (the daemon that
-boots into the show and keeps it playing) · `keystone` (a projector's
-calibration as a file; depends on nothing).
+GStreamer) · `vybe-io` (OSC).
 
 ## Where it's going
 

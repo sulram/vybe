@@ -183,6 +183,37 @@ impl Binding for OnKey {
     }
 }
 
+/// A key held is an input at 1, released at 0: the laptop's stand-in for a
+/// sensor, so a patch reads `/hands` on the desk exactly as it will on the wall.
+pub fn key_input(key: Key, address: &str) -> impl Binding + use<> {
+    KeyInput {
+        key,
+        address: address.to_owned(),
+    }
+}
+
+struct KeyInput {
+    key: Key,
+    address: String,
+}
+
+impl Binding for KeyInput {
+    fn event(&mut self, event: &Event, io: &mut Io<'_>) {
+        if let Event::Key {
+            key,
+            pressed,
+            repeat: false,
+            ..
+        } = event
+        {
+            if *key == self.key {
+                let held = if *pressed { 1.0 } else { 0.0 };
+                io.inputs.set(&self.address, Value::Num(held));
+            }
+        }
+    }
+}
+
 /// The arrow keys nudge tunes: left/right move every tune matching `glob` whose
 /// name ends in `/x`, up/down every one ending in `/y`. A `{name}` in the glob
 /// is replaced by that tune's current value as an integer — so

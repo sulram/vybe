@@ -1435,10 +1435,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "keystone"
-version = "0.0.2"
-
-[[package]]
 name = "khronos-egl"
 version = "6.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3073,30 +3069,15 @@ name = "vybe-cli"
 version = "0.0.2"
 dependencies = [
  "clap",
- "keystone",
- "vybe-remote",
  "vybe-sketch",
  "vybe-video",
 ]
-
-[[package]]
-name = "vybe-host"
-version = "0.0.2"
 
 [[package]]
 name = "vybe-io"
 version = "0.0.2"
 dependencies = [
  "rosc",
-]
-
-[[package]]
-name = "vybe-remote"
-version = "0.0.2"
-dependencies = [
- "keystone",
- "vybe-io",
- "vybe-sketch",
 ]
 
 [[package]]
