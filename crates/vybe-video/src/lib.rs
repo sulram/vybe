@@ -41,9 +41,22 @@ impl GStreamer {
     }
 }
 
+impl GStreamer {
+    /// Opens a clip for its picture alone: the sound is decoded to nowhere,
+    /// so no sound card is opened and none is waited for.
+    pub fn open_silent(
+        &self,
+        path: &Path,
+        looping: bool,
+        pace: Pace,
+    ) -> Result<Box<dyn Clip>, String> {
+        Video::open(path, looping, pace, false).map(|video| Box::new(video) as Box<dyn Clip>)
+    }
+}
+
 impl Decoder for GStreamer {
     fn open(&self, path: &Path, looping: bool, pace: Pace) -> Result<Box<dyn Clip>, String> {
-        Video::open(path, looping, pace).map(|video| Box::new(video) as Box<dyn Clip>)
+        Video::open(path, looping, pace, true).map(|video| Box::new(video) as Box<dyn Clip>)
     }
 }
 
@@ -62,7 +75,7 @@ struct Video {
 }
 
 impl Video {
-    fn open(path: &Path, looping: bool, pace: Pace) -> Result<Self, String> {
+    fn open(path: &Path, looping: bool, pace: Pace, sound: bool) -> Result<Self, String> {
         let shown = path.display();
         let path = path.canonicalize().map_err(|e| format!("{shown}: {e}"))?;
         let uri = gst::glib::filename_to_uri(&path, None).map_err(|e| format!("{shown}: {e}"))?;
@@ -78,6 +91,9 @@ impl Video {
                     .build(),
             )
             .max_buffers(1)
+            // The frame is copied out as it is pulled: a second one kept for
+            // whoever asks again would be memory nobody reads.
+            .enable_last_sample(false)
             .drop(live)
             .sync(live)
             .build();
@@ -92,8 +108,9 @@ impl Video {
             .property("video-sink", &sink)
             .build()
             .map_err(|_| missing("playbin"))?;
-        if !live {
-            // A render makes no sound, and must not wait for a sound card.
+        if !live || !sound {
+            // A render makes no sound, and must not wait for a sound card;
+            // neither does a clip opened for its picture.
             let silence = gst::ElementFactory::make("fakesink")
                 .property("sync", false)
                 .build()
