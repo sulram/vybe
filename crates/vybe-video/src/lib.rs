@@ -41,6 +41,41 @@ impl GStreamer {
     }
 }
 
+/// Points GStreamer at the copy an application carries, when it carries one:
+/// `Contents/Resources/gstreamer/plugins` in a macOS bundle, or
+/// `gstreamer/plugins` beside the program. Then only those plugins are used,
+/// whatever the machine has installed. With no such folder it does nothing,
+/// and the installed GStreamer plays.
+///
+/// # Safety
+///
+/// It sets environment variables, so call it first in `main`, before any
+/// other thread is running.
+pub unsafe fn use_bundled() {
+    let program = std::env::current_exe().unwrap_or_default();
+    let Some(folder) = program.parent() else {
+        return;
+    };
+    let Some(plugins) = ["../Resources/gstreamer/plugins", "gstreamer/plugins"]
+        .iter()
+        .find_map(|place| folder.join(place).canonicalize().ok())
+    else {
+        return;
+    };
+    let name = program.file_stem().unwrap_or_default().to_string_lossy();
+    let list = std::env::temp_dir().join(format!("{name}-gstreamer.bin"));
+    // SAFETY: the caller's word, above.
+    unsafe {
+        std::env::remove_var("GST_PLUGIN_PATH");
+        std::env::remove_var("GST_PLUGIN_PATH_1_0");
+        std::env::set_var("GST_PLUGIN_SYSTEM_PATH_1_0", &plugins);
+        std::env::set_var("GST_REGISTRY_1_0", list);
+        // The scan runs in this process: its helper program is not carried.
+        std::env::set_var("GST_REGISTRY_FORK", "no");
+        std::env::set_var("GIO_MODULE_DIR", &plugins);
+    }
+}
+
 impl GStreamer {
     /// Opens a clip for its picture alone: the sound is decoded to nowhere,
     /// so no sound card is opened and none is waited for.
