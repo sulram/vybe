@@ -2,6 +2,14 @@
 
 A window to draw in with the GPU, on [`vybe-core`](https://crates.io/crates/vybe-core) and winit. It draws nothing and knows no interface: what is in the window is its caller's.
 
+```toml
+[dependencies]
+vybe-window = "0.0.5"
+vybe-core = "0.0.5"
+```
+
+The set under one name brings both: `vybe`, with the feature `window`, has this crate as `vybe::window`.
+
 ```rust,no_run
 use vybe_window::{App, Error, Frame, Next, Setup, wgpu};
 

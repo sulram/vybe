@@ -43,3 +43,19 @@ jobs:
         run: cargo clippy --workspace --all-targets --all-features
       - name: Test (all features)
         run: cargo test --workspace --all-features
+
+  # Nothing to install there. The crate of video asks for GStreamer, and is
+  # checked on Linux.
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Clippy
+        run: cargo clippy -p vybe-core -p vybe-window -p vybe-sketch -p vybe-egui -p vybe-io --all-targets --all-features
+      - name: Test
+        run: cargo test -p vybe-core -p vybe-window -p vybe-sketch -p vybe-egui -p vybe-io --all-features
