@@ -1,8 +1,8 @@
 //! A GPU particle cloud you stir with the mouse — and tune live with sliders.
 //!
 //! The point-cloud signal type. `particles(n)` seeds a GPU buffer; the forces
-//! hung on the chain are the behavior, run by the compute step every frame; an
-//! instanced draw reads the buffer. Wrapping the chain in `live(|| ..)` and
+//! hung on the chain are the behavior, run on the GPU every frame.
+//! Wrapping the chain in `live(|| ..)` and
 //! reading each force strength from `tune(..)` gives a panel of sliders — drag
 //! them while the cloud stirs, and the particles keep their positions (only the
 //! tiny force uniform is rewritten, no reseed).

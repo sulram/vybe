@@ -35,9 +35,9 @@ use vybe_core::wgpu;
 use winit::window::Window;
 
 use crate::media::{self, Pixels};
-use crate::recipe::{Fit, Force, Form, Image, Recipe, Stream, Stroke};
+use crate::recipe::{CloudPaint, Fit, Force, Form, Image, Recipe, Stream, Stroke};
 use crate::stage::Warp;
-use crate::sugar::{Blend, Hue, Osc, Swirl};
+use crate::sugar::{Blend, Osc, Swirl};
 
 /// Signal format: float16 per channel. HDR headroom so the
 /// feedback can accumulate without clipping too early.
@@ -216,18 +216,28 @@ fn seed_particles(count: u32) -> Vec<Particle> {
 struct PaintUniforms {
     hue: f32,
     hue_drift: f32,
-    sat: f32, // 0 = white (unpainted)
-    _pad: f32,
+    sat: f32,   // 0 = white (unpainted)
+    light: f32, // what a full point adds to a pixel, as a whole number
+    size: f32,  // radius of a point, in scene units
+    alpha: f32, // of that light, the part it gives
+    _pad: [f32; 2],
 }
 
 impl PaintUniforms {
-    fn new(hue: Option<Hue>) -> Self {
-        let painted = hue.unwrap_or_default();
+    fn new(paint: CloudPaint, alive: u32) -> Self {
+        let painted = paint.hue.unwrap_or_default();
+        let number = |value: f32| if value.is_nan() { 0.0 } else { value };
         Self {
             hue: painted.base,
             hue_drift: painted.drift,
-            sat: if hue.is_some() { 1.0 } else { 0.0 },
-            _pad: 0.0,
+            sat: if paint.hue.is_some() { 1.0 } else { 0.0 },
+            // A whole cloud in one pixel still fits its 32 bits.
+            light: ((u32::MAX / alive) as f32).min(1024.0),
+            // A point costs the pixels it covers: a cloud of huge ones would
+            // hold the GPU for seconds.
+            size: number(paint.size).clamp(0.0, 0.05),
+            alpha: number(paint.alpha).clamp(0.0, 1.0),
+            _pad: [0.0; 2],
         }
     }
 }
@@ -236,7 +246,7 @@ impl PaintUniforms {
 const MAX_FORCES: usize = 8;
 
 /// One force encoded for the GPU. `kind`: 1 swirl · 2 gravity · 3 radial ·
-/// 4 orbit (see particles.wgsl). Flat and 16-byte-friendly for a uniform array.
+/// 4 orbit · 5 flow (see particles.wgsl). Flat and 16-byte-friendly for a uniform array.
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 struct GpuForce {
@@ -263,6 +273,12 @@ fn encode_forces(forces: &[Force]) -> ForcesUniforms {
             Force::Swirl { strength } => GpuForce {
                 kind: 1.0,
                 strength,
+                ..bytemuck::Zeroable::zeroed()
+            },
+            Force::Flow { strength, scale } => GpuForce {
+                kind: 5.0,
+                strength,
+                radius: scale.max(1e-3),
                 ..bytemuck::Zeroable::zeroed()
             },
             Force::Gravity { dir } => GpuForce {
@@ -491,7 +507,7 @@ enum Desc {
     Points {
         count: u32,
         forces: Vec<Force>,
-        hue: Option<Hue>,
+        paint: CloudPaint,
     },
     Image(Image),
     Stream(Stream),
@@ -533,7 +549,15 @@ fn flatten(recipe: Recipe, key: String, out: &mut Vec<(String, Desc)>) -> usize 
             from: flatten(*source, format!("{key}/source"), out),
             swirl,
         },
-        Recipe::Points { count, forces, hue } => Desc::Points { count, forces, hue },
+        Recipe::Points {
+            count,
+            forces,
+            paint,
+        } => Desc::Points {
+            count,
+            forces,
+            paint,
+        },
         Recipe::Image(image) => Desc::Image(image),
         Recipe::Stream(stream) => Desc::Stream(stream),
     };
@@ -564,7 +588,7 @@ enum Kind {
         ping_pong: PingPong,
         loops: Loops,
     },
-    /// The point-cloud signal type: a compute step + an instanced draw.
+    /// The point-cloud signal type: stepped and drawn in compute.
     Points {
         pass: Box<PointsPass>,
         target: wgpu::TextureView,
@@ -890,11 +914,11 @@ impl Engine {
             }
             // Same-size cloud: only the forces and the paint changed — rewrite
             // the tiny uniforms and keep the particles' live positions.
-            (Kind::Points { pass, .. }, Desc::Points { forces, hue, .. }) => {
+            (Kind::Points { pass, .. }, Desc::Points { forces, paint, .. }) => {
                 self.queue.write_buffer(
                     &pass.paint_uniforms,
                     0,
-                    bytemuck::bytes_of(&PaintUniforms::new(hue)),
+                    bytemuck::bytes_of(&PaintUniforms::new(paint, pass.alive)),
                 );
                 self.queue.write_buffer(
                     &pass.forces_uniforms,
@@ -937,15 +961,20 @@ impl Engine {
                 ping_pong: PingPong::new(&self.device, w, h),
                 loops: Loops::default(),
             },
-            Desc::Points { count, forces, hue } => Kind::Points {
+            Desc::Points {
+                count,
+                forces,
+                paint,
+            } => Kind::Points {
                 pass: Box::new(build_points(
                     &self.device,
                     &self.queue,
                     &self.frame_uniforms,
                     &self.kit,
+                    [w, h],
                     count,
                     forces,
-                    hue,
+                    paint,
                 )),
                 target: make_signal_texture(&self.device, w, h, "points target"),
             },
@@ -1057,7 +1086,10 @@ impl Engine {
             let fresh = |label| make_signal_texture(&self.device, width, height, label);
             match &mut node.kind {
                 Kind::Shapes { target, .. } => *target = fresh("shapes target"),
-                Kind::Points { target, .. } => *target = fresh("points target"),
+                Kind::Points { target, pass } => {
+                    *target = fresh("points target");
+                    pass.light = Light::new(&self.device, &pass.light.layouts, width, height);
+                }
                 Kind::Image { target, .. } => *target = fresh("image target"),
                 Kind::Stream { target, .. } => *target = fresh("stream target"),
                 Kind::Mix { target, .. } => *target = fresh("mix target"),
@@ -1676,26 +1708,94 @@ impl Headless {
 // Builders — turn recipe data into GPU resources.
 // ---------------------------------------------------------------------------
 
-/// The point-cloud pass: a compute step over the particle buffer, then an
-/// instanced draw reading it. Self-contained (owns its buffers and pipelines),
-/// it renders into a signal texture like every other node — the rule that
-/// everything composes, made literal.
+/// The point-cloud pass: one compute pass moves the particles and adds the light
+/// of each to the pixels it covers, in a buffer; a full-screen draw paints that
+/// buffer. No triangle is made for a particle, which is what lets millions of
+/// them run. Self-contained (owns its buffers and pipelines), it renders into a
+/// signal texture like every other node — the rule that everything composes,
+/// made literal.
 struct PointsPass {
-    compute_pipeline: wgpu::ComputePipeline,
-    render_pipeline: wgpu::RenderPipeline,
+    step_pipeline: wgpu::ComputePipeline,
+    splat_pipeline: wgpu::ComputePipeline,
+    paint_pipeline: wgpu::RenderPipeline,
     compute_frame_bg: wgpu::BindGroup, // frame block, visible to compute
-    compute_particles_bg: wgpu::BindGroup, // storage, read_write (step)
-    compute_forces_bg: wgpu::BindGroup, // the force stack (static uniform)
+    step_particles_bg: wgpu::BindGroup, // storage, read_write
+    splat_particles_bg: wgpu::BindGroup, // storage, read-only
+    forces_bg: wgpu::BindGroup,        // the force stack (static uniform)
     forces_uniforms: wgpu::Buffer,     // kept so a tuned force can rewrite it
-    render_particles_bg: wgpu::BindGroup, // storage, read-only (draw)
     paint_bg: wgpu::BindGroup,
+    compute_paint_bg: wgpu::BindGroup,
     paint_uniforms: wgpu::Buffer, // kept so a tuned hue can rewrite it
+    light: Light,
+    /// What the sketch asked for, and what the machine holds of it.
     count: u32,
+    alive: u32,
+}
+
+/// The light of a cloud on each pixel: as large as the picture, so it is made
+/// again when the picture changes size.
+struct Light {
+    layouts: [wgpu::BindGroupLayout; 2], // to add to it, and to read it
+    buffer: wgpu::Buffer,
+    add_bg: wgpu::BindGroup,
+    read_bg: wgpu::BindGroup,
+}
+
+impl Light {
+    fn new(
+        device: &wgpu::Device,
+        layouts: &[wgpu::BindGroupLayout; 2],
+        width: u32,
+        height: u32,
+    ) -> Self {
+        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("cloud light"),
+            size: u64::from(width) * u64::from(height) * 4,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        Self {
+            layouts: layouts.clone(),
+            add_bg: whole_buffer(device, &layouts[0], &buffer, "cloud light, added to"),
+            read_bg: whole_buffer(device, &layouts[1], &buffer, "cloud light, read"),
+            buffer,
+        }
+    }
+}
+
+/// A bind group of one buffer, all of it, at binding 0.
+fn whole_buffer(
+    device: &wgpu::Device,
+    layout: &wgpu::BindGroupLayout,
+    buffer: &wgpu::Buffer,
+    label: &str,
+) -> wgpu::BindGroup {
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some(label),
+        layout,
+        entries: &[wgpu::BindGroupEntry {
+            binding: 0,
+            resource: buffer.as_entire_binding(),
+        }],
+    })
+}
+
+/// Particles one workgroup takes, as `particles.wgsl` and `splat.wgsl` say it.
+const PARTICLES_AT_ONCE: u32 = 256;
+
+/// How many particles a device can hold and step in one dispatch.
+fn most_particles(limits: &wgpu::Limits) -> u32 {
+    let bytes = limits
+        .max_storage_buffer_binding_size
+        .min(limits.max_buffer_size);
+    let held = (bytes / size_of::<Particle>() as u64).min(u64::from(u32::MAX)) as u32;
+    held.min(limits.max_compute_workgroups_per_dimension * PARTICLES_AT_ONCE)
 }
 
 impl PointsPass {
     /// Step the cloud, then draw it into `target` (cleared to `clear`). The
-    /// draw reads `frame_bg` for resolution/aspect; the step reads its own.
+    /// draw reads `frame_bg` for the size of the picture; the compute passes
+    /// read their own.
     fn render(
         &self,
         encoder: &mut wgpu::CommandEncoder,
@@ -1703,44 +1803,50 @@ impl PointsPass {
         frame_bg: &wgpu::BindGroup,
         clear: wgpu::Color,
     ) {
-        // Pass 1: step every particle on the GPU (64 per workgroup).
+        encoder.clear_buffer(&self.light.buffer, 0, None);
         {
             let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
-                label: Some("particles step"),
+                label: Some("particles"),
                 timestamp_writes: None,
             });
-            pass.set_pipeline(&self.compute_pipeline);
+            let groups = self.alive.div_ceil(PARTICLES_AT_ONCE);
+            pass.set_pipeline(&self.step_pipeline);
             pass.set_bind_group(0, &self.compute_frame_bg, &[]);
-            pass.set_bind_group(1, &self.compute_particles_bg, &[]);
-            pass.set_bind_group(2, &self.compute_forces_bg, &[]);
-            pass.dispatch_workgroups(self.count.div_ceil(64), 1, 1);
+            pass.set_bind_group(1, &self.step_particles_bg, &[]);
+            pass.set_bind_group(2, &self.forces_bg, &[]);
+            pass.dispatch_workgroups(groups, 1, 1);
+            pass.set_pipeline(&self.splat_pipeline);
+            pass.set_bind_group(1, &self.splat_particles_bg, &[]);
+            pass.set_bind_group(2, &self.compute_paint_bg, &[]);
+            pass.set_bind_group(3, &self.light.add_bg, &[]);
+            pass.dispatch_workgroups(groups, 1, 1);
         }
-        // Pass 2: draw the cloud, one instanced quad per particle.
-        {
-            let mut pass = pass::begin(encoder, target, "points pass", clear);
-            pass.set_pipeline(&self.render_pipeline);
-            pass.set_bind_group(0, frame_bg, &[]);
-            pass.set_bind_group(1, &self.render_particles_bg, &[]);
-            pass.set_bind_group(2, &self.paint_bg, &[]);
-            pass.draw(0..6, 0..self.count);
-        }
+        let mut pass = pass::begin(encoder, target, "points pass", clear);
+        pass.set_pipeline(&self.paint_pipeline);
+        pass.set_bind_group(0, frame_bg, &[]);
+        pass.set_bind_group(1, &self.light.read_bg, &[]);
+        pass.set_bind_group(2, &self.paint_bg, &[]);
+        pass.draw(0..3, 0..1);
     }
 }
 
-/// Build a [`PointsPass`]. Seeds the buffer, wires the compute step and the
-/// instanced draw. The draw is additive so the crowd glows within its own texture.
+/// Build a [`PointsPass`]: seeds the buffer and wires the step, the splat and
+/// the draw. The draw is additive so the crowd glows within its own texture.
+#[allow(clippy::too_many_arguments)]
 fn build_points(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     frame_uniforms: &wgpu::Buffer,
     kit: &Kit,
+    [width, height]: [u32; 2],
     count: u32,
     forces: Vec<Force>,
-    hue: Option<Hue>,
+    paint: CloudPaint,
 ) -> PointsPass {
     // The particle state buffer, seeded once on the CPU, then owned by the GPU
     // (the compute step reads and writes it every frame).
-    let seed = seed_particles(count);
+    let alive = count.min(most_particles(&device.limits()));
+    let seed = seed_particles(alive);
     let particles = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("particles"),
         size: std::mem::size_of_val(seed.as_slice()) as u64,
@@ -1749,38 +1855,15 @@ fn build_points(
     });
     queue.write_buffer(&particles, 0, bytemuck::cast_slice(&seed));
 
-    // Frame block visible to the compute stage (its own layout/bg over the
-    // shared frame buffer; the render pass reuses the kit's).
-    let compute_frame_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some("compute frame layout"),
-        entries: &[wgpu::BindGroupLayoutEntry {
-            binding: 0,
-            visibility: wgpu::ShaderStages::COMPUTE,
-            ty: wgpu::BindingType::Buffer {
-                ty: wgpu::BufferBindingType::Uniform,
-                has_dynamic_offset: false,
-                min_binding_size: None,
-            },
-            count: None,
-        }],
-    });
-    let compute_frame_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("compute frame bind group"),
-        layout: &compute_frame_layout,
-        entries: &[wgpu::BindGroupEntry {
-            binding: 0,
-            resource: frame_uniforms.as_entire_binding(),
-        }],
-    });
-
-    let storage_layout = |read_only: bool, vis: wgpu::ShaderStages, label: &str| {
+    // One buffer at binding 0: every group of this pass is that.
+    let layout = |ty, visibility, label: &str| {
         device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some(label),
             entries: &[wgpu::BindGroupLayoutEntry {
                 binding: 0,
-                visibility: vis,
+                visibility,
                 ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Storage { read_only },
+                    ty,
                     has_dynamic_offset: false,
                     min_binding_size: None,
                 },
@@ -1788,91 +1871,71 @@ fn build_points(
             }],
         })
     };
-    let storage_bg = |layout: &wgpu::BindGroupLayout, label: &str| {
-        device.create_bind_group(&wgpu::BindGroupDescriptor {
+    use wgpu::BufferBindingType::{Storage, Uniform};
+    use wgpu::ShaderStages;
+    let uniform_layout = layout(Uniform, ShaderStages::COMPUTE, "cloud uniform");
+    let write_layout = layout(
+        Storage { read_only: false },
+        ShaderStages::COMPUTE,
+        "cloud storage, written",
+    );
+    let read_layout = layout(
+        Storage { read_only: true },
+        ShaderStages::COMPUTE,
+        "cloud storage, read",
+    );
+    let light_layout = layout(
+        Storage { read_only: true },
+        ShaderStages::FRAGMENT,
+        "cloud light, read",
+    );
+
+    let forces_uniforms = uniform_buffer(device, queue, "forces", &encode_forces(&forces));
+    let paint_uniforms = uniform_buffer(
+        device,
+        queue,
+        "cloud paint",
+        &PaintUniforms::new(paint, alive),
+    );
+
+    let compute = |label: &str, code: &str, entry: &str, groups: &[&wgpu::BindGroupLayout]| {
+        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some(label),
-            layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: particles.as_entire_binding(),
-            }],
+            source: wgpu::ShaderSource::Wgsl(code.into()),
+        });
+        let groups: Vec<_> = groups.iter().map(|group| Some(*group)).collect();
+        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some(label),
+            bind_group_layouts: &groups,
+            immediate_size: 0,
+        });
+        device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            label: Some(label),
+            layout: Some(&layout),
+            module: &module,
+            entry_point: Some(entry),
+            compilation_options: Default::default(),
+            cache: None,
         })
     };
-    let compute_particles_layout =
-        storage_layout(false, wgpu::ShaderStages::COMPUTE, "particles rw layout");
-    let render_particles_layout =
-        storage_layout(true, wgpu::ShaderStages::VERTEX, "particles ro layout");
-    let compute_particles_bg = storage_bg(&compute_particles_layout, "particles rw");
-    let render_particles_bg = storage_bg(&render_particles_layout, "particles ro");
-
-    // The force stack: a static uniform, written once, read by the step.
-    let forces_uniforms = device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("forces"),
-        size: std::mem::size_of::<ForcesUniforms>() as u64,
-        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-        mapped_at_creation: false,
-    });
-    queue.write_buffer(
-        &forces_uniforms,
-        0,
-        bytemuck::bytes_of(&encode_forces(&forces)),
+    let step_pipeline = compute(
+        "particles.wgsl",
+        include_str!("shaders/particles.wgsl"),
+        "step",
+        &[&uniform_layout, &write_layout, &uniform_layout],
     );
-    let compute_forces_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some("compute forces layout"),
-        entries: &[wgpu::BindGroupLayoutEntry {
-            binding: 0,
-            visibility: wgpu::ShaderStages::COMPUTE,
-            ty: wgpu::BindingType::Buffer {
-                ty: wgpu::BufferBindingType::Uniform,
-                has_dynamic_offset: false,
-                min_binding_size: None,
-            },
-            count: None,
-        }],
-    });
-    let compute_forces_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("compute forces bind group"),
-        layout: &compute_forces_layout,
-        entries: &[wgpu::BindGroupEntry {
-            binding: 0,
-            resource: forces_uniforms.as_entire_binding(),
-        }],
-    });
-
-    // Compute pipeline: the step.
-    let step_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("particles.wgsl"),
-        source: wgpu::ShaderSource::Wgsl(include_str!("shaders/particles.wgsl").into()),
-    });
-    let compute_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-        label: Some("particles step layout"),
-        bind_group_layouts: &[
-            Some(&compute_frame_layout),
-            Some(&compute_particles_layout),
-            Some(&compute_forces_layout),
+    let splat_pipeline = compute(
+        "splat.wgsl",
+        include_str!("shaders/splat.wgsl"),
+        "splat",
+        &[
+            &uniform_layout,
+            &read_layout,
+            &uniform_layout,
+            &write_layout,
         ],
-        immediate_size: 0,
-    });
-    let compute_pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-        label: Some("particles step"),
-        layout: Some(&compute_layout),
-        module: &step_shader,
-        entry_point: Some("step"),
-        compilation_options: Default::default(),
-        cache: None,
-    });
+    );
 
-    let paint_uniforms = uniform_buffer(device, queue, "cloud paint", &PaintUniforms::new(hue));
-    let paint_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("cloud paint bind group"),
-        layout: &kit.knobs_layout,
-        entries: &[wgpu::BindGroupEntry {
-            binding: 0,
-            resource: paint_uniforms.as_entire_binding(),
-        }],
-    });
-
-    // Render pipeline: instanced points, additively blended so crowds glow.
     let points_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("points.wgsl"),
         source: wgpu::ShaderSource::Wgsl(
@@ -1883,30 +1946,30 @@ fn build_points(
             .into(),
         ),
     });
-    let render_pipeline = bufferless_pipeline(
+    let paint_pipeline = bufferless_pipeline(
         device,
         &points_shader,
-        &[
-            &kit.frame_layout,
-            &render_particles_layout,
-            &kit.knobs_layout,
-        ],
+        &[&kit.frame_layout, &light_layout, &kit.knobs_layout],
         SIGNAL_FORMAT,
         Some(additive_blend()),
         "points pipeline",
     );
 
     PointsPass {
-        compute_pipeline,
-        render_pipeline,
-        compute_frame_bg,
-        compute_particles_bg,
-        compute_forces_bg,
+        step_pipeline,
+        splat_pipeline,
+        paint_pipeline,
+        compute_frame_bg: whole_buffer(device, &uniform_layout, frame_uniforms, "cloud frame"),
+        step_particles_bg: whole_buffer(device, &write_layout, &particles, "particles rw"),
+        splat_particles_bg: whole_buffer(device, &read_layout, &particles, "particles ro"),
+        forces_bg: whole_buffer(device, &uniform_layout, &forces_uniforms, "forces"),
         forces_uniforms,
-        render_particles_bg,
-        paint_bg,
+        paint_bg: whole_buffer(device, &kit.knobs_layout, &paint_uniforms, "cloud paint"),
+        compute_paint_bg: whole_buffer(device, &uniform_layout, &paint_uniforms, "cloud paint"),
         paint_uniforms,
+        light: Light::new(device, &[write_layout, light_layout], width, height),
         count,
+        alive,
     }
 }
 
@@ -1955,4 +2018,43 @@ fn make_signal_texture(
     label: &str,
 ) -> wgpu::TextureView {
     target::sampled(device, width, height, SIGNAL_FORMAT, label)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_cloud_is_as_large_as_the_device_holds_and_no_larger() {
+        let mut limits = wgpu::Limits::default();
+        let bytes = u64::from(most_particles(&limits)) * size_of::<Particle>() as u64;
+        assert!(bytes <= limits.max_storage_buffer_binding_size);
+        // With all the memory it wants, one dispatch is what bounds it.
+        limits.max_buffer_size = u64::MAX;
+        limits.max_storage_buffer_binding_size = u64::MAX;
+        assert_eq!(most_particles(&limits), 65_535 * PARTICLES_AT_ONCE);
+    }
+
+    #[test]
+    fn the_light_of_a_whole_cloud_fits_one_pixel() {
+        for alive in [1, 80_000, 4_000_000, 65_535 * PARTICLES_AT_ONCE] {
+            let light = PaintUniforms::new(CloudPaint::default(), alive).light;
+            assert!(light >= 1.0);
+            assert!(f64::from(light) * f64::from(alive) <= f64::from(u32::MAX));
+        }
+    }
+
+    #[test]
+    fn the_paint_of_a_cloud_takes_any_number() {
+        for value in [f32::NAN, f32::INFINITY, -1.0] {
+            let paint = CloudPaint {
+                size: value,
+                alpha: value,
+                ..Default::default()
+            };
+            let paint = PaintUniforms::new(paint, 1);
+            assert!((0.0..=0.05).contains(&paint.size));
+            assert!((0.0..=1.0).contains(&paint.alpha));
+        }
+    }
 }

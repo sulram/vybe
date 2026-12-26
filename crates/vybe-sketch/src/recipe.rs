@@ -21,14 +21,13 @@ pub(crate) enum Recipe {
     /// Any world as the energy source of a feedback loop.
     Feedback { source: Box<Recipe>, swirl: Swirl },
     /// A point cloud: `count` particles simulated in a compute shader and
-    /// drawn instanced. The third signal type — payload is a GPU buffer. The
+    /// drawn by another. The third signal type — payload is a GPU buffer. The
     /// `forces` are the behavior the sketch composed; the compute step applies
     /// them (a bounded, declarative vocabulary — not a general value-flow).
-    /// No `hue` = white, like any unpainted world.
     Points {
         count: u32,
         forces: Vec<Force>,
-        hue: Option<Hue>,
+        paint: CloudPaint,
     },
     /// One frame of an image sequence, placed in scene space.
     Image(Image),
@@ -104,6 +103,26 @@ pub(crate) enum Fit {
     Frame,
 }
 
+/// How the points of a cloud look.
+#[derive(Clone, Copy)]
+pub(crate) struct CloudPaint {
+    /// `None` = white, like any unpainted world.
+    pub hue: Option<Hue>,
+    /// Radius of a point, in scene units.
+    pub size: f32,
+    pub alpha: f32,
+}
+
+impl Default for CloudPaint {
+    fn default() -> Self {
+        Self {
+            hue: None,
+            size: 0.0022,
+            alpha: 1.0,
+        }
+    }
+}
+
 /// One force acting on every particle each frame — the composable behavior a
 /// `particles(..)` chain hangs on the cloud. All strengths are in scene units
 /// per second per second (acceleration).
@@ -111,6 +130,8 @@ pub(crate) enum Fit {
 pub(crate) enum Force {
     /// Rotation around the scene center (a galaxy). Divergence-free.
     Swirl { strength: f32 },
+    /// A turbulent current, with whorls `scale` wide.
+    Flow { strength: f32, scale: f32 },
     /// A constant pull (the vector is the force): gravity, wind.
     Gravity { dir: [f32; 2] },
     /// Toward a source within `radius` (`+` attracts, `-` repels).

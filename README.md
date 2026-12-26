@@ -163,10 +163,11 @@ cargo run -p vybe-sketch --example feedback              # a feedback loop fed b
 cargo run -p vybe-sketch --example dots                  # a grid of dots that swell near the mouse
 cargo run -p vybe-sketch --example layers_over           # particles composited over a soft field
 cargo run -p vybe-sketch --example particles --release   # 80k GPU particles, stirred by the mouse
+cargo run --release -p vybe-sketch --example particles_millions   # four million, in a turbulent current
 ```
 
 The rest, grouped by family: `dots{,_tune,_tune_xy}` · `feedback{,_trail}` ·
-`particles{,_galaxy,_swarm,_rain}` · `layers_{over,blend,aurora}` ·
+`particles{,_galaxy,_swarm,_rain,_millions}` · `layers_{over,blend,aurora}` ·
 `rainbow{,_trails}` · `osc`. Any of them renders headless:
 `VYBE_RENDER="at=2.5 size=500x500 out=frames" cargo run -p vybe-sketch --example feedback`.
 

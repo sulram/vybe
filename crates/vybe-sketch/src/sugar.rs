@@ -7,7 +7,7 @@
 //! line-by-line rebinding, loops that build layers — different spellings of
 //! one AST.
 
-use crate::recipe::{Force, Form, Recipe, Source, Stroke};
+use crate::recipe::{CloudPaint, Force, Form, Recipe, Source, Stroke};
 use crate::shell::{self, Show};
 use crate::stage::Stage;
 
@@ -413,20 +413,22 @@ impl Layers {
 // The point-cloud world — the third signal type
 //
 // A `Points` is a Signal whose payload is a GPU buffer of particles, stepped
-// in a compute shader and drawn instanced. The script sets the count once;
+// in a compute shader and drawn by another. The script sets the count once;
 // the simulation runs on the GPU and the per-particle data never crosses back
-// (the anti-bottleneck stance). Built for a million+.
+// (the anti-bottleneck stance). Built for millions.
 // ---------------------------------------------------------------------------
 
 /// Births a [`Particles`] cloud of `count` particles, seeded across the scene
 /// with a little random drift and simulated on the GPU. Hang forces on it to
-/// give it behavior — `.swirl()`, `.gravity()`, `.attract()`, `.repel()`,
-/// `.orbit()` — composed in the chain, run on the GPU.
+/// give it behavior — `.swirl()`, `.flow()`, `.gravity()`, `.attract()`, `.repel()`,
+/// `.orbit()` — composed in the chain, run on the GPU. Millions run at the rate
+/// of the screen on a recent machine; past what its GPU can hold, the cloud has
+/// as many as fit.
 pub fn particles(count: u32) -> Particles {
     Particles {
         count: count.max(1),
         forces: Vec::new(),
-        hue: None,
+        paint: CloudPaint::default(),
     }
 }
 
@@ -436,8 +438,7 @@ pub fn particles(count: u32) -> Particles {
 pub struct Particles {
     pub(crate) count: u32,
     pub(crate) forces: Vec<Force>,
-    /// `None` = white.
-    pub(crate) hue: Option<Hue>,
+    pub(crate) paint: CloudPaint,
 }
 
 /// The default reach of the local forces (`attract`/`repel`/`orbit`), in scene
@@ -449,7 +450,22 @@ impl Particles {
     /// [`Shape::hue`]. An unpainted cloud is white. Points add their light, so
     /// where the cloud crowds the colour brightens.
     pub fn hue(mut self, hue: impl Into<Hue>) -> Self {
-        self.hue = Some(hue.into());
+        self.paint.hue = Some(hue.into());
+        self
+    }
+
+    /// Radius of a point in scene units, up to `0.05`; `0.0022` unless told. Millions of
+    /// particles read as smoke or sand with finer ones. A point smaller than a
+    /// pixel dims instead of vanishing.
+    pub fn size(mut self, radius: f32) -> Self {
+        self.paint.size = radius;
+        self
+    }
+
+    /// How much light a point gives, `0..1`. Points add up where they overlap,
+    /// so the larger the cloud, the less each one needs.
+    pub fn alpha(mut self, alpha: f32) -> Self {
+        self.paint.alpha = alpha;
         self
     }
 
@@ -465,6 +481,14 @@ impl Particles {
     /// Rotation around the scene center — a galaxy. `strength` in radians/sec.
     pub fn swirl(mut self, strength: f32) -> Self {
         self.forces.push(Force::Swirl { strength });
+        self
+    }
+
+    /// A turbulent current that changes as it goes: the cloud folds into
+    /// filaments, as smoke does. `strength` is its speed in scene units per
+    /// second, `scale` the size of its whorls.
+    pub fn flow(mut self, strength: f32, scale: f32) -> Self {
+        self.forces.push(Force::Flow { strength, scale });
         self
     }
 
@@ -600,7 +624,7 @@ mod sealed {
             Recipe::Points {
                 count: self.count,
                 forces: self.forces,
-                hue: self.hue,
+                paint: self.paint,
             }
         }
     }
