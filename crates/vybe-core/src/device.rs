@@ -1,15 +1,55 @@
 //! Device bring-up: one adapter, one device, one queue.
 
-/// Asks for the high-performance adapter and a device on it. `surface`: the
-/// swapchain the adapter must be able to present to; `None` when the frames
-/// never reach a screen (headless).
+use std::fmt;
+
+/// Why there is no device to draw with.
+#[derive(Clone, Debug)]
+pub enum Error {
+    /// The machine has no GPU that serves, or none that can present to the
+    /// surface.
+    Adapter(wgpu::RequestAdapterError),
+    /// The GPU is there and refused a device.
+    Device(wgpu::RequestDeviceError),
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Error::Adapter(e) => write!(f, "no compatible GPU: {e}"),
+            Error::Device(e) => write!(f, "the GPU refused a device: {e}"),
+        }
+    }
+}
+
+impl std::error::Error for Error {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Error::Adapter(e) => Some(e),
+            Error::Device(e) => Some(e),
+        }
+    }
+}
+
+/// [`try_request`] for a program that has nothing to do without a GPU.
 ///
-/// Panics when the machine has no adapter or the device is refused: nothing
-/// built on the core can draw without one.
+/// Panics when the machine has no adapter or the device is refused.
 pub async fn request(
     instance: &wgpu::Instance,
     surface: Option<&wgpu::Surface<'_>>,
 ) -> (wgpu::Adapter, wgpu::Device, wgpu::Queue) {
+    match try_request(instance, surface).await {
+        Ok(gpu) => gpu,
+        Err(e) => panic!("{e}"),
+    }
+}
+
+/// Asks for the high-performance adapter and a device on it. `surface`: the
+/// swapchain the adapter must be able to present to; `None` when the frames
+/// never reach a screen (headless).
+pub async fn try_request(
+    instance: &wgpu::Instance,
+    surface: Option<&wgpu::Surface<'_>>,
+) -> Result<(wgpu::Adapter, wgpu::Device, wgpu::Queue), Error> {
     let adapter = instance
         .request_adapter(&wgpu::RequestAdapterOptions {
             power_preference: wgpu::PowerPreference::HighPerformance,
@@ -18,7 +58,7 @@ pub async fn request(
             apply_limit_buckets: false,
         })
         .await
-        .expect("no compatible GPU adapter");
+        .map_err(Error::Adapter)?;
     // The default limits run anywhere; only how large a buffer may be follows the
     // machine, since what fills one (millions of particles) asks for all it has.
     let machine = adapter.limits();
@@ -37,6 +77,6 @@ pub async fn request(
             trace: wgpu::Trace::Off,
         })
         .await
-        .expect("failed to request device");
-    (adapter, device, queue)
+        .map_err(Error::Device)?;
+    Ok((adapter, device, queue))
 }
