@@ -10,14 +10,18 @@
 //!   pipeline a full-screen stage is made of.
 //! - [`target`] — textures to render into, and [`target::Capture`], the frame
 //!   a headless render reads back as pixels.
+//! - [`warp`] — four corners of a picture on an output, as a homography.
+//! - [`clip`] — what a moving picture is, for whatever decodes one.
 //!
 //! The crates around it — `vybe-sketch` first — reach wgpu and bytemuck
 //! through the re-exports below, so the whole set rides one version of each.
 
 pub mod bind;
+pub mod clip;
 pub mod device;
 pub mod pass;
 pub mod target;
+pub mod warp;
 
 pub use bytemuck;
 pub use wgpu;

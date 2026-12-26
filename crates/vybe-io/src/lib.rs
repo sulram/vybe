@@ -4,9 +4,12 @@
 //! protocol a sensor board, TouchDesigner, and vybe's own remote all speak.
 //! (GPIO joins it when a work runs on a Pi.)
 //!
-//! This crate knows sockets and nothing of pictures. It plugs into the engine
-//! from outside, through `vybe_sketch::input::Binding` — see `vybe-remote` for the
-//! glue. `rosc` does the wire format and never leaks past this file.
+//! [`keystone`] keeps a projector's calibration on disk.
+//!
+//! This crate knows sockets and files, and nothing of pictures. It plugs into the engine
+//! from outside, through `vybe_sketch::input::Binding`. `rosc` does the wire format and never leaks past this file.
+
+pub mod keystone;
 
 use std::io;
 use std::net::{SocketAddr, UdpSocket};

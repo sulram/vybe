@@ -1,7 +1,7 @@
 //! # vybe
 //!
 //! The set under one name. The core is always here ([`device`], [`bind`],
-//! [`pass`], [`target`], and the [`wgpu`] and [`bytemuck`] it rides); the
+//! [`pass`], [`target`], [`warp`], [`clip`], and the [`wgpu`] and [`bytemuck`] it rides); the
 //! rest comes by feature:
 //!
 //! | Feature | Module | Crate |
@@ -10,7 +10,7 @@
 //! | `tweak` | | sliders over a sketch, for its named knobs |
 //! | `egui` | `vybe::egui` | `vybe-egui`: an interface, its look and its controls |
 //! | `video` | `vybe::video` | `vybe-video`: video with sound, through GStreamer |
-//! | `io` | `vybe::io` | `vybe-io`: OSC |
+//! | `io` | `vybe::io` | `vybe-io`: OSC, and a projector's calibration on disk |
 //!
 //! Each is a crate of its own too, for a program that wants that one alone.
 //! A crate of the set stands on `vybe-core`, never on this one.

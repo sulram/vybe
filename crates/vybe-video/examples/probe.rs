@@ -6,7 +6,7 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use vybe_sketch::clip::{Decoder, Pace};
+use vybe_core::clip::{Decoder, Pace};
 use vybe_video::GStreamer;
 
 fn main() -> Result<(), String> {

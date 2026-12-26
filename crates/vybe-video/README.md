@@ -1,6 +1,6 @@
 # vybe-video
 
-Video with sound for vybe, through GStreamer: it decodes, in hardware where there is any, and keeps picture and sound in step. The picture comes out as RGBA frames, behind the `Clip` trait of `vybe-sketch`.
+Video with sound for vybe, through GStreamer: it decodes, in hardware where there is any, and keeps picture and sound in step. The picture comes out as RGBA frames, behind the `Clip` trait of `vybe-core`.
 
 It needs GStreamer to build and to run:
 

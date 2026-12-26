@@ -7,6 +7,8 @@ The core of vybe: what a renderer on wgpu needs before it draws anything of its 
 | `device` | brings an adapter, a device and a queue up |
 | `bind` | layouts and groups for a texture, its sampler and a small uniform block |
 | `pass` | a pass that clears and draws, and the bufferless pipeline |
+| `warp` | the four corners of a picture on an output (a keystone), as a homography |
+| `clip` | what a moving picture is, for whatever decodes one (`vybe-video` does) |
 | `target` | textures to render into, and `Capture`, a headless frame read back as pixels |
 
 It re-exports `wgpu` and `bytemuck`, so what stands on it rides one version of each.

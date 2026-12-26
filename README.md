@@ -36,7 +36,7 @@ brings a part, and what is off is neither fetched nor compiled:
 | `tweak` | | | sliders over a sketch, for its named knobs |
 | `egui` | `vybe::egui` | [`vybe-egui`](https://crates.io/crates/vybe-egui) | interfaces: egui with a look, controls and windows of its own |
 | `video` | `vybe::video` | [`vybe-video`](https://crates.io/crates/vybe-video) | video with sound; needs GStreamer on the machine |
-| `io` | `vybe::io` | [`vybe-io`](https://crates.io/crates/vybe-io) | OSC, in and out |
+| `io` | `vybe::io` | [`vybe-io`](https://crates.io/crates/vybe-io) | OSC, in and out; a projector's calibration on disk |
 
 Each crate works by itself too: a library stands on `vybe-core`, a program
 that wants the interface alone takes `vybe-egui`.
@@ -189,7 +189,8 @@ the crates in `crates/`, which stand on `vybe-core` and never on `vybe`.
 The **core** (`vybe-core`, in `crates/`) is what any renderer on wgpu
 needs before it draws: `device` (bring-up) · `bind` (texture, sampler and uniform
 groups) · `pass` (clear-and-draw, the bufferless pipeline) · `target` (textures
-to render into, the headless frame). It depends on wgpu and bytemuck, opens no
+to render into, the headless frame) · `warp` (four corners, as a homography) ·
+`clip` (what a moving picture is). It depends on wgpu and bytemuck, opens no
 window and owns no loop.
 
 The **sugar** (`vybe-sketch`, a standard addon in `crates/`) stands on it, one
@@ -204,7 +205,7 @@ windows of its own ([README](crates/vybe-egui/README.md)).
 
 Around them, a workspace of crates **cut by dependency, not by platform**:
 `vybe-cli` (the `vybe` command) · `vybe-video` (video with sound, through
-GStreamer) · `vybe-io` (OSC).
+GStreamer) · `vybe-io` (OSC, and a calibration on disk).
 
 ## Where it's going
 

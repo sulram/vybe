@@ -11,6 +11,6 @@ keywords = ["creative-coding", "gstreamer", "video"]
 categories = ["multimedia"]
 
 [dependencies]
-vybe-sketch.workspace = true
+vybe-core.workspace = true
 gstreamer = "0.25"
 gstreamer-app = "0.25"

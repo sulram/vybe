@@ -1108,3 +1108,20 @@ cannot be the one they stand on.
 rule stops being something the manifest proves. *Only separate crates*: every
 program lists and pins each of them. *A new name for the facade*: `vybe` is the
 name people look for.
+
+## 2026-12-26 — A keystone in two halves: the maths in the core, the file in `vybe-io`
+
+**Decision.** `vybe_core::warp` holds the four corners of a picture and the
+homography that lands them; it reads no file. `vybe_io::keystone` keeps a
+calibration on disk; it computes nothing. The `Clip` seam is in the core too
+(`vybe_core::clip`), so `vybe-video` stands on the core alone.
+
+**Why.** Each half has users who want nothing of the other: a program with a
+renderer of its own wants the homography, a remote on another machine wants the
+file. With both inside the sugar, a program that only plays a video or squares
+a projection carried the whole patch language, or wrote the maths again. Both
+moves are std-only, so the core keeps its two dependencies.
+
+**Rejected.** *A `vybe-keystone` crate*: one more name to publish for two small
+modules that already have a home. *The file holding a `Warp`*: `vybe-io` would
+pull wgpu in for a list of eight numbers.

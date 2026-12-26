@@ -3125,7 +3125,7 @@ version = "0.0.2"
 dependencies = [
  "gstreamer",
  "gstreamer-app",
- "vybe-sketch",
+ "vybe-core",
 ]
 
 [[package]]

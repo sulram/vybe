@@ -41,8 +41,8 @@ vybe-io = { workspace = true, optional = true }
 sketch = ["dep:vybe-sketch"] # `vybe::sketch`: the chains and the .vy patches
 tweak = ["sketch", "vybe-sketch?/tweak"] # sliders over a sketch
 egui = ["dep:vybe-egui"]     # `vybe::egui`: the interface, its look and controls
-video = ["sketch", "dep:vybe-video"] # `vybe::video`: needs GStreamer on the machine
-io = ["dep:vybe-io"]         # `vybe::io`: OSC
+video = ["dep:vybe-video"]   # `vybe::video`: needs GStreamer on the machine
+io = ["dep:vybe-io"]         # `vybe::io`: OSC, and a calibration on disk
 
 # egui lays an interface out on the CPU each frame, slow in an unoptimised build.
 [profile.dev.package."*"]

@@ -24,7 +24,7 @@ use std::path::Path;
 use gstreamer as gst;
 use gstreamer::prelude::*;
 use gstreamer_app::AppSink;
-use vybe_sketch::clip::{Clip, Decoder, Frame, Pace};
+use vybe_core::clip::{Clip, Decoder, Frame, Pace};
 
 /// Opens video files with GStreamer.
 pub struct GStreamer;

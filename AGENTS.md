@@ -70,6 +70,8 @@ settled decisions in [DECISIONS.md](docs/DECISIONS.md); what we intend to build 
   - `src/bind.rs` — layouts and groups for texture + sampler + uniforms.
   - `src/pass.rs` — clear-and-draw pass, bufferless pipeline, the two blends.
   - `src/target.rs` — textures to render into; `Capture`, the headless frame.
+  - `src/warp.rs` — `Warp`: four corners, as a homography. Maths, no file.
+  - `src/clip.rs` — `Clip` + `Decoder`: THE seam moving pictures enter through.
 - `crates/vybe-sketch` is THE SUGAR, a standard addon on the core — one
   module per architecture layer (paths under `crates/vybe-sketch/`):
   - `src/sugar.rs` — the chains the artist writes (the Rust dialect).
@@ -79,11 +81,10 @@ settled decisions in [DECISIONS.md](docs/DECISIONS.md); what we intend to build 
   - `src/recipe.rs` — what the node list draws this frame; `Named` = key = identity.
   - `src/tune.rs` — named-knob registry (std-only; what front-ends turn).
   - `src/input.rs` — `Inputs` + `Binding`: THE seam integrations enter through.
-  - `src/stage.rs` — `Stage` builder, `Warp` (keystone), `Clock`, headless `Render`.
+  - `src/stage.rs` — `Stage` builder, `Clock`, headless `Render`.
   - `src/gpu.rs` — the keyed node list + one present/warp pass, on the core.
   - `src/shell.rs` — the winit window; events → the sugar's own `Event`.
   - `src/media.rs` — PNG in/out (the sugar's only file format).
-  - `src/clip.rs` — `Clip` + `Decoder`: THE seam moving pictures enter through.
   - `src/tweak.rs` — the panel Overlay (feature `tweak`; egui, renderer ours).
   - `src/shaders/*.wgsl` — WGSL, embedded via `include_str!`.
   - `examples/*.rs` — THE SKETCHES.
@@ -97,7 +98,7 @@ settled decisions in [DECISIONS.md](docs/DECISIONS.md); what we intend to build 
   - `crates/vybe-cli` (`vybe run|render|check|api`; clap)
   - `crates/vybe-video` (video WITH SOUND via GStreamer — a system library:
     `brew install gstreamer`; `vybe-cli --no-default-features` builds without it)
-  - `crates/vybe-io` (OSC over UDP; rosc)
+  - `crates/vybe-io` (OSC over UDP; rosc. `keystone`: a calibration on disk, no maths)
 - **Integrations enter through seams, never through the core**: one trait or
   registry inside the engine (`Binding`, `Overlay`, `tune`); library glue
   behind it, in its own crate. No `cfg` sprawl, no third-party types in core
