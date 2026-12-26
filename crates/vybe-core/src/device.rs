@@ -24,8 +24,9 @@ impl fmt::Display for Error {
 impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Error::Adapter(e) => Some(e),
-            Error::Device(e) => Some(e),
+            // Its own words are above: what is told next is what caused it.
+            Error::Adapter(e) => e.source(),
+            Error::Device(e) => e.source(),
         }
     }
 }
@@ -59,10 +60,12 @@ pub async fn try_request(
         })
         .await
         .map_err(Error::Adapter)?;
-    // The default limits run anywhere; only how large a buffer may be follows the
-    // machine, since what fills one (millions of particles) asks for all it has.
+    // The default limits run anywhere; only how large a buffer and a texture may be
+    // follow the machine: millions of particles fill the one, and a window over a
+    // wall of screens is wider than the default of the other.
     let machine = adapter.limits();
     let required_limits = wgpu::Limits {
+        max_texture_dimension_2d: machine.max_texture_dimension_2d,
         max_buffer_size: machine.max_buffer_size,
         max_storage_buffer_binding_size: machine.max_storage_buffer_binding_size,
         ..Default::default()
