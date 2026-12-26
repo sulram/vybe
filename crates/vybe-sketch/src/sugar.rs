@@ -8,7 +8,7 @@
 //! line-by-line rebinding, loops that build layers — different spellings of
 //! one AST.
 
-use crate::recipe::{Force, Form, Source, Stroke};
+use crate::recipe::{Force, Form, Recipe, Source, Stroke};
 use crate::shell::{self, Show};
 use crate::stage::Stage;
 
@@ -23,16 +23,17 @@ pub fn signal() -> Signal {
 }
 
 /// A texture-signal: what flows through the fullscreen/feedback world. Born
-/// empty ([`signal()`]) or from geometry ([`Shape::render`] — the bridge).
+/// empty ([`signal()`]) or through the bridge, from any world that renders:
+/// [`Shape::render`], [`Particles::render`], [`Layers::render`].
 #[derive(Clone, Default)]
 pub struct Signal {
-    pub(crate) source: Vec<Stroke>,
+    pub(crate) source: Recipe,
     pub(crate) swirl: Option<Swirl>,
 }
 
 impl Signal {
     /// Hangs a feedback loop on the signal, parametrized by a [`Swirl`]. The
-    /// signal's source — whatever geometry was rendered into it — becomes the
+    /// signal's source — whatever world was rendered into it — becomes the
     /// energy injected into the loop, every frame.
     pub fn feedback(mut self, swirl: Swirl) -> Self {
         self.swirl = Some(swirl);
@@ -52,6 +53,13 @@ impl Signal {
 impl From<Shape> for Signal {
     fn from(shape: Shape) -> Self {
         shape.render()
+    }
+}
+
+/// The same bridge for a cloud: `layers()` takes [`Particles`] as they are.
+impl From<Particles> for Signal {
+    fn from(particles: Particles) -> Self {
+        particles.render()
     }
 }
 
@@ -219,7 +227,7 @@ impl Shape {
     /// at exactly this point.
     pub fn render(self) -> Signal {
         Signal {
-            source: vec![self.stroke],
+            source: Recipe::Shapes(vec![self.stroke]),
             swirl: None,
         }
     }
@@ -310,21 +318,13 @@ pub enum Blend {
     Add,
 }
 
-/// The worlds a layer can be — one per signal type that can be composited. The
-/// rule (DECISIONS 2026-07-08): everything composes, so every currency lands
-/// here. Texture (geometry/feedback) and the point cloud today.
-pub(crate) enum World {
-    Signal(Signal),
-    Particles(Particles),
-}
-
 /// One world in a [`layers()`] stack, paired with how it composites onto the
 /// worlds beneath it. A bare [`Shape`], [`Signal`], or [`Particles`] becomes a
 /// layer that inherits the stack's blend; [`AsLayer::blend`] pins a mode for
 /// this layer alone. (Blend is a *relation* — how a world lands on the stack —
 /// so it lives here at the composition boundary, not inside the world's chain.)
 pub struct Layer {
-    pub(crate) world: World,
+    pub(crate) world: Signal,
     /// `None` = inherit the stack's blend (see [`Layers::blend`]).
     pub(crate) blend: Option<Blend>,
 }
@@ -350,7 +350,7 @@ impl AsLayer for Particles {}
 impl From<Shape> for Layer {
     fn from(shape: Shape) -> Self {
         Layer {
-            world: World::Signal(shape.into()),
+            world: shape.into(),
             blend: None,
         }
     }
@@ -358,7 +358,7 @@ impl From<Shape> for Layer {
 impl From<Signal> for Layer {
     fn from(signal: Signal) -> Self {
         Layer {
-            world: World::Signal(signal),
+            world: signal,
             blend: None,
         }
     }
@@ -366,7 +366,7 @@ impl From<Signal> for Layer {
 impl From<Particles> for Layer {
     fn from(particles: Particles) -> Self {
         Layer {
-            world: World::Particles(particles),
+            world: particles.into(),
             blend: None,
         }
     }
@@ -392,27 +392,13 @@ impl Layers {
         self
     }
 
-    /// The bridge-link: the whole stack collapses into one texture [`Signal`]
-    /// (every layer's geometry, in order) and flows into the Braid world — so
-    /// `layers(..).render().feedback(..)` runs *one* loop over the whole stack.
-    /// Distinct from stacking feedback *layers*: this re-sources the stack as a
-    /// single energy field (any per-layer feedback or blend is subsumed).
+    /// The bridge-link: the whole stack becomes one texture [`Signal`] and flows
+    /// into the Braid world — so `layers(..).render().feedback(..)` runs *one*
+    /// loop over the picture the stack makes, blends and all. To smear one
+    /// layer and leave the rest, hang the feedback on that layer instead.
     pub fn render(self) -> Signal {
         Signal {
-            // `.rev()`: the artist lists top-first, the pass draws back-to-front
-            // (last on top) — same translation as `flatten`.
-            source: self
-                .layers
-                .into_iter()
-                .rev()
-                .flat_map(|l| match l.world {
-                    World::Signal(s) => s.source,
-                    // A point cloud has no geometry strokes to fold in; folding a
-                    // stack into one geometry source drops it (an edge case —
-                    // `.render()` over particles is ill-defined by design).
-                    World::Particles(_) => Vec::new(),
-                })
-                .collect(),
+            source: self.flatten(),
             swirl: None,
         }
     }
@@ -441,6 +427,7 @@ pub fn particles(count: u32) -> Particles {
     Particles {
         count: count.max(1),
         forces: Vec::new(),
+        hue: None,
     }
 }
 
@@ -450,6 +437,8 @@ pub fn particles(count: u32) -> Particles {
 pub struct Particles {
     pub(crate) count: u32,
     pub(crate) forces: Vec<Force>,
+    /// `None` = white.
+    pub(crate) hue: Option<Hue>,
 }
 
 /// The default reach of the local forces (`attract`/`repel`/`orbit`), in scene
@@ -457,6 +446,23 @@ pub struct Particles {
 const FORCE_RADIUS: f32 = 0.35;
 
 impl Particles {
+    /// Paints the cloud, parametrized by a [`Hue`] — the same knob as
+    /// [`Shape::hue`]. An unpainted cloud is white. Points add their light, so
+    /// where the cloud crowds the colour brightens.
+    pub fn hue(mut self, hue: impl Into<Hue>) -> Self {
+        self.hue = Some(hue.into());
+        self
+    }
+
+    /// The bridge-link: the cloud becomes a texture [`Signal`] and flows into
+    /// the Braid world — `particles(..).render().feedback(..)` leaves trails.
+    pub fn render(self) -> Signal {
+        Signal {
+            source: self.flatten(),
+            swirl: None,
+        }
+    }
+
     /// Rotation around the scene center — a galaxy. `strength` in radians/sec.
     pub fn swirl(mut self, strength: f32) -> Self {
         self.forces.push(Force::Swirl { strength });
@@ -518,7 +524,7 @@ impl Particles {
 // code. The lint can't see that; the allow is deliberate.
 #[allow(private_interfaces)]
 mod sealed {
-    use super::{Blend, Layer, Layers, Particles, Shape, Signal, World};
+    use super::{Blend, Layer, Layers, Particles, Shape, Signal};
     use crate::recipe::{CompositeLayer, Recipe};
 
     /// Flattens a chain into the recipe the core runs. Internal machinery —
@@ -549,7 +555,7 @@ mod sealed {
             // feedback or particle layer, or any layer asking to *add* its
             // light, pays for offscreen targets so the modes apply per layer.
             let plain_geometry =
-                |l: &Layer| matches!(&l.world, World::Signal(s) if s.swirl.is_none());
+                |l: &Layer| l.world.swirl.is_none() && matches!(l.world.source, Recipe::Shapes(_));
             let all_geometry = self.layers.iter().all(plain_geometry);
             let all_over = self.layers.iter().all(|l| blend_of(l) == Blend::Over);
             if all_geometry && all_over {
@@ -557,9 +563,9 @@ mod sealed {
                     self.layers
                         .into_iter()
                         .rev()
-                        .flat_map(|l| match l.world {
-                            World::Signal(s) => s.source,
-                            World::Particles(_) => Vec::new(),
+                        .flat_map(|l| match l.world.source {
+                            Recipe::Shapes(strokes) => strokes,
+                            _ => unreachable!("every layer is plain geometry"),
                         })
                         .collect(),
                 )
@@ -568,17 +574,10 @@ mod sealed {
                     self.layers
                         .into_iter()
                         .rev()
-                        .map(|l| {
-                            let blend = blend_of(&l);
-                            let recipe = match l.world {
-                                World::Signal(s) => s.flatten(),
-                                World::Particles(p) => p.flatten(),
-                            };
-                            CompositeLayer {
-                                blend,
-                                recipe,
-                                alpha: 1.0,
-                            }
+                        .map(|l| CompositeLayer {
+                            blend: blend_of(&l),
+                            recipe: l.world.flatten(),
+                            alpha: 1.0,
                         })
                         .collect(),
                 )
@@ -589,11 +588,11 @@ mod sealed {
         fn flatten(self) -> Recipe {
             match self.swirl {
                 Some(swirl) => Recipe::Feedback {
-                    source: self.source,
+                    source: Box::new(self.source),
                     swirl,
                 },
                 // No feedback hung on the chain? Identity: just the source.
-                None => Recipe::Shapes(self.source),
+                None => self.source,
             }
         }
     }
@@ -602,6 +601,7 @@ mod sealed {
             Recipe::Points {
                 count: self.count,
                 forces: self.forces,
+                hue: self.hue,
             }
         }
     }

@@ -21,9 +21,20 @@ struct Particle {
 
 @group(1) @binding(0) var<storage, read> particles: array<Particle>;
 
+// group(2): the cloud's paint. `sat` 0 = white (unpainted).
+struct Paint {
+    hue: f32,       // degrees on the color wheel
+    hue_drift: f32, // degrees per second
+    sat: f32,
+    _pad: f32,
+};
+
+@group(2) @binding(0) var<uniform> paint: Paint;
+
 struct VsOut {
     @builtin(position) pos: vec4<f32>,
     @location(0) local: vec2<f32>, // -1..+1 across the quad: the SDF domain
+    @location(1) @interpolate(flat) color: vec3<f32>,
 };
 
 // Two triangles = one quad, from the vertex index alone (no vertex buffer).
@@ -50,6 +61,7 @@ fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VsOut
     var out: VsOut;
     out.pos = vec4<f32>(clip, 0.0, 1.0);
     out.local = corner;
+    out.color = hsv2rgb(paint.hue + paint.hue_drift * frame.time, paint.sat, 1.0);
     return out;
 }
 
@@ -59,5 +71,5 @@ fn fs(in: VsOut) -> @location(0) vec4<f32> {
     // that additive overlap reads as a glow gradient, not an instant white-out
     // (a dense cloud stacks many points per pixel).
     let a = 1.0 - smoothstep(0.0, 1.0, length(in.local));
-    return vec4<f32>(vec3<f32>(a), a) * 0.4;
+    return vec4<f32>(in.color * a, a) * 0.4;
 }

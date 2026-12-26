@@ -18,13 +18,18 @@ use crate::sugar::{Blend, Falloff, Hue, Osc, Swirl, Wave};
 pub(crate) enum Recipe {
     /// Geometry strokes, drawn in order.
     Shapes(Vec<Stroke>),
-    /// Geometry strokes rendered as the energy source of a feedback loop.
-    Feedback { source: Vec<Stroke>, swirl: Swirl },
+    /// Any world as the energy source of a feedback loop.
+    Feedback { source: Box<Recipe>, swirl: Swirl },
     /// A point cloud: `count` particles simulated in a compute shader and
     /// drawn instanced. The third signal type — payload is a GPU buffer. The
     /// `forces` are the behavior the sketch composed; the compute step applies
     /// them (a bounded, declarative vocabulary — not a general value-flow).
-    Points { count: u32, forces: Vec<Force> },
+    /// No `hue` = white, like any unpainted world.
+    Points {
+        count: u32,
+        forces: Vec<Force>,
+        hue: Option<Hue>,
+    },
     /// One frame of an image sequence, placed in scene space.
     Image(Image),
     /// A playing clip (video): whatever frame its slot holds, placed like an image.
@@ -41,6 +46,13 @@ pub(crate) enum Recipe {
     /// state (a feedback trail, a particle buffer) survives re-description for
     /// as long as the name keeps appearing. This is what makes a wire a wire.
     Named(String, Box<Recipe>),
+}
+
+/// No strokes: black, the resting state (Principle 2).
+impl Default for Recipe {
+    fn default() -> Self {
+        Recipe::Shapes(Vec::new())
+    }
 }
 
 /// One layer of a [`Recipe::Composite`]: the world to render offscreen, the

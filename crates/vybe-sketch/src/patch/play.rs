@@ -746,7 +746,7 @@ impl Player {
                 _ => Vec::new(),
             };
             return Recipe::Feedback {
-                source,
+                source: Box::new(Recipe::Shapes(source)),
                 swirl: Swirl {
                     decay: param("decay"),
                     angle: param("angle"),

@@ -1137,3 +1137,23 @@ the set had two of the same thing and the panel wore none of the look.
 
 **Rejected.** *A `vybe-tweak` crate*: the panel is one file, and reads the tune
 registry from inside the sugar.
+
+## 2026-12-26 — Any world sources a feedback loop
+
+**Decision.** `Recipe::Feedback` takes a whole recipe as its source, and the
+loop samples that node like a mix samples its layers. A `Signal` holds a recipe,
+so `particles(..).render()` and a stack with a cloud in it feed a loop, and a
+`Layer` holds a `Signal` whatever it was born from. `particles(..).hue(..)`
+paints a cloud, with the knob a shape has.
+
+**Why.** It closes the debt of 2026-07-08, "everything is composable and
+feedbackable", pulled by `particles_river`: three coloured clouds whose trails
+draw a current. The source was a list of strokes, so a cloud in a rendered stack
+vanished without a word.
+
+**What moves.** `layers(..).render()` keeps the blend and the feedback of each
+layer; before, it folded the geometry alone. The sketches that fold plain
+geometry render byte-identical.
+
+**Rejected.** *A second kind of loop for clouds*: two ways of being fed, and the
+next world would ask for a third.

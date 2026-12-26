@@ -38,7 +38,7 @@ use winit::window::Window;
 use crate::media::{self, Pixels};
 use crate::recipe::{Fit, Force, Form, Image, Recipe, Stream, Stroke};
 use crate::stage::Warp;
-use crate::sugar::{Blend, Osc, Swirl};
+use crate::sugar::{Blend, Hue, Osc, Swirl};
 
 /// Signal format: float16 per channel, like Braid/Satin. HDR headroom so the
 /// feedback can accumulate without clipping too early.
@@ -211,6 +211,28 @@ fn seed_particles(count: u32) -> Vec<Particle> {
         .collect()
 }
 
+/// A cloud's paint (see points.wgsl): the stroke's hue knobs, for a whole cloud.
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct PaintUniforms {
+    hue: f32,
+    hue_drift: f32,
+    sat: f32, // 0 = white (unpainted)
+    _pad: f32,
+}
+
+impl PaintUniforms {
+    fn new(hue: Option<Hue>) -> Self {
+        let painted = hue.unwrap_or_default();
+        Self {
+            hue: painted.base,
+            hue_drift: painted.drift,
+            sat: if hue.is_some() { 1.0 } else { 0.0 },
+            _pad: 0.0,
+        }
+    }
+}
+
 /// Max forces a cloud can carry (a uniform-array bound; plenty for a sketch).
 const MAX_FORCES: usize = 8;
 
@@ -289,7 +311,8 @@ fn encode_forces(forces: &[Force]) -> ForcesUniforms {
 
 struct Kit {
     frame_layout: wgpu::BindGroupLayout,
-    stroke_layout: wgpu::BindGroupLayout,
+    /// One uniform block of knobs: a stroke's, or a cloud's paint.
+    knobs_layout: wgpu::BindGroupLayout,
     feedback_layout: wgpu::BindGroupLayout,
     /// A texture, its sampler, and one small uniform block — the layout shared
     /// by everything that samples a signal: mix, image, present.
@@ -316,8 +339,8 @@ impl Kit {
             label: Some("frame bind group layout"),
             entries: &[uniform_entry(0)],
         });
-        let stroke_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("stroke bind group layout"),
+        let knobs_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("knobs bind group layout"),
             entries: &[uniform_entry(0)],
         });
         let feedback_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -333,8 +356,14 @@ impl Kit {
 
         let shape_pipeline = bufferless_pipeline(
             device,
-            &shader("shape.wgsl", include_str!("shaders/shape.wgsl")),
-            &[&frame_layout, &stroke_layout],
+            &shader(
+                "shape.wgsl",
+                concat!(
+                    include_str!("shaders/color.wgsl"),
+                    include_str!("shaders/shape.wgsl")
+                ),
+            ),
+            &[&frame_layout, &knobs_layout],
             SIGNAL_FORMAT,
             // The SDF's anti-aliased rim needs alpha blending.
             Some(wgpu::BlendState::ALPHA_BLENDING),
@@ -373,7 +402,7 @@ impl Kit {
 
         Self {
             frame_layout,
-            stroke_layout,
+            knobs_layout,
             feedback_layout,
             sampled_layout,
             shape_pipeline,
@@ -416,7 +445,7 @@ struct ShapePass {
 impl ShapePass {
     fn new(device: &wgpu::Device, kit: &Kit, strokes: Vec<Stroke>) -> Self {
         Self {
-            draws: build_strokes(device, &kit.stroke_layout, strokes.len()),
+            draws: build_strokes(device, &kit.knobs_layout, strokes.len()),
             strokes,
         }
     }
@@ -425,7 +454,7 @@ impl ShapePass {
     /// stroke count allocates.
     fn replace(&mut self, device: &wgpu::Device, kit: &Kit, strokes: Vec<Stroke>) {
         if strokes.len() != self.draws.len() {
-            self.draws = build_strokes(device, &kit.stroke_layout, strokes.len());
+            self.draws = build_strokes(device, &kit.knobs_layout, strokes.len());
         }
         self.strokes = strokes;
     }
@@ -456,8 +485,15 @@ impl ShapePass {
 /// order by construction).
 enum Desc {
     Shapes(Vec<Stroke>),
-    Feedback { source: Vec<Stroke>, swirl: Swirl },
-    Points { count: u32, forces: Vec<Force> },
+    Feedback {
+        from: usize,
+        swirl: Swirl,
+    },
+    Points {
+        count: u32,
+        forces: Vec<Force>,
+        hue: Option<Hue>,
+    },
     Image(Image),
     Stream(Stream),
     Mix(Vec<MixDesc>),
@@ -494,8 +530,11 @@ fn flatten(recipe: Recipe, key: String, out: &mut Vec<(String, Desc)>) -> usize 
                 .collect(),
         ),
         Recipe::Shapes(strokes) => Desc::Shapes(strokes),
-        Recipe::Feedback { source, swirl } => Desc::Feedback { source, swirl },
-        Recipe::Points { count, forces } => Desc::Points { count, forces },
+        Recipe::Feedback { source, swirl } => Desc::Feedback {
+            from: flatten(*source, format!("{key}/source"), out),
+            swirl,
+        },
+        Recipe::Points { count, forces, hue } => Desc::Points { count, forces, hue },
         Recipe::Image(image) => Desc::Image(image),
         Recipe::Stream(stream) => Desc::Stream(stream),
     };
@@ -518,12 +557,13 @@ enum Kind {
         shapes: ShapePass,
         target: wgpu::TextureView,
     },
-    /// Two passes: strokes -> source signal; swirl(previous) + source -> next
-    /// signal. The ping-pong stays hidden behind the knob.
+    /// swirl(previous) + source -> next signal. The source is another node,
+    /// whatever its kind; the ping-pong stays hidden behind the knob.
     Feedback {
-        shapes: ShapePass,
+        from: usize,
         swirl_uniforms: wgpu::Buffer,
-        targets: FeedbackTargets,
+        ping_pong: PingPong,
+        loops: Loops,
     },
     /// The point-cloud signal type: a compute step + an instanced draw.
     Points {
@@ -614,13 +654,13 @@ impl Node {
             | Kind::Image { target, .. }
             | Kind::Stream { target, .. }
             | Kind::Mix { target, .. } => std::slice::from_ref(target),
-            Kind::Feedback { targets, .. } => &targets.ping_pong.views,
+            Kind::Feedback { ping_pong, .. } => &ping_pong.views,
         }
     }
 
     fn current(&self) -> usize {
         match &self.kind {
-            Kind::Feedback { targets, .. } => targets.ping_pong.front,
+            Kind::Feedback { ping_pong, .. } => ping_pong.front,
             _ => 0,
         }
     }
@@ -646,13 +686,60 @@ impl Node {
     }
 }
 
-/// Everything that depends on the output size — rebuilt on resize (the trail
-/// is lost then; fine for now).
-struct FeedbackTargets {
-    source: wgpu::TextureView,
-    ping_pong: PingPong,
-    /// `feedback_bgs[i]` reads `views[i]` as the previous frame.
-    feedback_bgs: [wgpu::BindGroup; 2],
+/// The bind groups of a feedback pass, one per source view and per side of the
+/// ping-pong. Rebuilt only when the source's textures change (its generation
+/// moves); a resize of the loop itself empties them.
+#[derive(Default)]
+struct Loops {
+    generation: u64,
+    bgs: Vec<[wgpu::BindGroup; 2]>,
+}
+
+impl Loops {
+    /// The bind group reading `source`'s current view and the loop's previous
+    /// frame.
+    fn of(
+        &mut self,
+        device: &wgpu::Device,
+        kit: &Kit,
+        source: &Node,
+        ping_pong: &PingPong,
+        swirl_uniforms: &wgpu::Buffer,
+    ) -> &wgpu::BindGroup {
+        if self.generation != source.generation {
+            self.generation = source.generation;
+            let group = |energy: &wgpu::TextureView, prev: &wgpu::TextureView| {
+                device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: Some("feedback bind group"),
+                    layout: &kit.feedback_layout,
+                    entries: &[
+                        wgpu::BindGroupEntry {
+                            binding: 0,
+                            resource: swirl_uniforms.as_entire_binding(),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 1,
+                            resource: wgpu::BindingResource::TextureView(prev),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 2,
+                            resource: wgpu::BindingResource::Sampler(&kit.sampler),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 3,
+                            resource: wgpu::BindingResource::TextureView(energy),
+                        },
+                    ],
+                })
+            };
+            self.bgs = source
+                .views()
+                .iter()
+                .map(|energy| ping_pong.views.each_ref().map(|prev| group(energy, prev)))
+                .collect();
+        }
+        &self.bgs[source.current()][ping_pong.front]
+    }
 }
 
 /// A ping-pong pair of signal-textures. Each frame we read from one and write
@@ -789,22 +876,27 @@ impl Engine {
             }
             (
                 Kind::Feedback {
-                    shapes,
+                    from,
                     swirl_uniforms,
                     ..
                 },
-                Desc::Feedback { source, swirl },
+                Desc::Feedback { from: next, swirl },
             ) => {
-                shapes.replace(&self.device, &self.kit, source);
+                *from = next;
                 self.queue.write_buffer(
                     swirl_uniforms,
                     0,
                     bytemuck::bytes_of(&SwirlUniforms::new(swirl)),
                 );
             }
-            // Same-size cloud: only the forces changed — rewrite the tiny force
-            // uniform and keep the particles' live positions.
-            (Kind::Points { pass, .. }, Desc::Points { forces, .. }) => {
+            // Same-size cloud: only the forces and the paint changed — rewrite
+            // the tiny uniforms and keep the particles' live positions.
+            (Kind::Points { pass, .. }, Desc::Points { forces, hue, .. }) => {
+                self.queue.write_buffer(
+                    &pass.paint_uniforms,
+                    0,
+                    bytemuck::bytes_of(&PaintUniforms::new(hue)),
+                );
                 self.queue.write_buffer(
                     &pass.forces_uniforms,
                     0,
@@ -835,28 +927,26 @@ impl Engine {
                 shapes: ShapePass::new(&self.device, &self.kit, strokes),
                 target: make_signal_texture(&self.device, w, h, "shapes target"),
             },
-            Desc::Feedback { source, swirl } => {
-                let swirl_uniforms = uniform_buffer(
+            Desc::Feedback { from, swirl } => Kind::Feedback {
+                from,
+                swirl_uniforms: uniform_buffer(
                     &self.device,
                     &self.queue,
                     "swirl uniforms",
                     &SwirlUniforms::new(swirl),
-                );
-                Kind::Feedback {
-                    shapes: ShapePass::new(&self.device, &self.kit, source),
-                    targets: build_feedback_targets(&self.device, &self.kit, w, h, &swirl_uniforms),
-                    swirl_uniforms,
-                }
-            }
-            Desc::Points { count, forces } => Kind::Points {
+                ),
+                ping_pong: PingPong::new(&self.device, w, h),
+                loops: Loops::default(),
+            },
+            Desc::Points { count, forces, hue } => Kind::Points {
                 pass: Box::new(build_points(
                     &self.device,
                     &self.queue,
                     &self.frame_uniforms,
-                    &self.kit.frame_layout,
-                    SIGNAL_FORMAT,
+                    &self.kit,
                     count,
                     forces,
+                    hue,
                 )),
                 target: make_signal_texture(&self.device, w, h, "points target"),
             },
@@ -973,17 +1063,10 @@ impl Engine {
                 Kind::Stream { target, .. } => *target = fresh("stream target"),
                 Kind::Mix { target, .. } => *target = fresh("mix target"),
                 Kind::Feedback {
-                    swirl_uniforms,
-                    targets,
-                    ..
+                    ping_pong, loops, ..
                 } => {
-                    *targets = build_feedback_targets(
-                        &self.device,
-                        &self.kit,
-                        width,
-                        height,
-                        swirl_uniforms,
-                    );
+                    *ping_pong = PingPong::new(&self.device, width, height);
+                    *loops = Loops::default();
                 }
             }
             self.generations += 1;
@@ -1033,26 +1116,23 @@ impl Engine {
                     shapes.draw(&mut pass, kit, frame_bg);
                 }
                 Kind::Feedback {
-                    shapes, targets, ..
+                    from,
+                    swirl_uniforms,
+                    ping_pong,
+                    loops,
                 } => {
-                    shapes.refresh(queue); // knobs are live
-                    // Pass 1: the chain's geometry -> the source signal.
-                    {
-                        let mut pass = pass::begin(encoder, &targets.source, "source pass", clear);
-                        shapes.draw(&mut pass, kit, frame_bg);
-                    }
-                    // Pass 2: swirl(previous) + source -> the next signal.
+                    let bg = loops.of(device, kit, &before[*from], ping_pong, swirl_uniforms);
                     {
                         let mut pass =
-                            pass::begin(encoder, targets.ping_pong.write(), "feedback pass", clear);
+                            pass::begin(encoder, ping_pong.write(), "feedback pass", clear);
                         pass.set_pipeline(&kit.feedback_pipeline);
                         pass.set_bind_group(0, frame_bg, &[]);
-                        pass.set_bind_group(1, &targets.feedback_bgs[targets.ping_pong.front], &[]);
+                        pass.set_bind_group(1, bg, &[]);
                         pass.draw(0..3, 0..1); // fullscreen triangle
                     }
                     // Swap: what we wrote is this frame's output, and next
                     // frame's "previous".
-                    targets.ping_pong.swap();
+                    ping_pong.swap();
                 }
                 Kind::Points { pass, target } => pass.render(encoder, target, frame_bg, clear),
                 Kind::Image {
@@ -1609,6 +1689,8 @@ struct PointsPass {
     compute_forces_bg: wgpu::BindGroup, // the force stack (static uniform)
     forces_uniforms: wgpu::Buffer,     // kept so a tuned force can rewrite it
     render_particles_bg: wgpu::BindGroup, // storage, read-only (draw)
+    paint_bg: wgpu::BindGroup,
+    paint_uniforms: wgpu::Buffer, // kept so a tuned hue can rewrite it
     count: u32,
 }
 
@@ -1640,22 +1722,22 @@ impl PointsPass {
             pass.set_pipeline(&self.render_pipeline);
             pass.set_bind_group(0, frame_bg, &[]);
             pass.set_bind_group(1, &self.render_particles_bg, &[]);
+            pass.set_bind_group(2, &self.paint_bg, &[]);
             pass.draw(0..6, 0..self.count);
         }
     }
 }
 
-/// Build a [`PointsPass`] targeting `target_format`. Seeds the buffer, wires the compute step and the instanced
-/// draw. The draw is additive so the crowd glows within its own texture.
-#[allow(clippy::too_many_arguments)]
+/// Build a [`PointsPass`]. Seeds the buffer, wires the compute step and the
+/// instanced draw. The draw is additive so the crowd glows within its own texture.
 fn build_points(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     frame_uniforms: &wgpu::Buffer,
-    frame_layout: &wgpu::BindGroupLayout,
-    target_format: wgpu::TextureFormat,
+    kit: &Kit,
     count: u32,
     forces: Vec<Force>,
+    hue: Option<Hue>,
 ) -> PointsPass {
     // The particle state buffer, seeded once on the CPU, then owned by the GPU
     // (the compute step reads and writes it every frame).
@@ -1669,7 +1751,7 @@ fn build_points(
     queue.write_buffer(&particles, 0, bytemuck::cast_slice(&seed));
 
     // Frame block visible to the compute stage (its own layout/bg over the
-    // shared frame buffer; the render pass reuses `frame_layout`).
+    // shared frame buffer; the render pass reuses the kit's).
     let compute_frame_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("compute frame layout"),
         entries: &[wgpu::BindGroupLayoutEntry {
@@ -1781,16 +1863,36 @@ fn build_points(
         cache: None,
     });
 
+    let paint_uniforms = uniform_buffer(device, queue, "cloud paint", &PaintUniforms::new(hue));
+    let paint_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("cloud paint bind group"),
+        layout: &kit.knobs_layout,
+        entries: &[wgpu::BindGroupEntry {
+            binding: 0,
+            resource: paint_uniforms.as_entire_binding(),
+        }],
+    });
+
     // Render pipeline: instanced points, additively blended so crowds glow.
     let points_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("points.wgsl"),
-        source: wgpu::ShaderSource::Wgsl(include_str!("shaders/points.wgsl").into()),
+        source: wgpu::ShaderSource::Wgsl(
+            concat!(
+                include_str!("shaders/color.wgsl"),
+                include_str!("shaders/points.wgsl")
+            )
+            .into(),
+        ),
     });
     let render_pipeline = bufferless_pipeline(
         device,
         &points_shader,
-        &[frame_layout, &render_particles_layout],
-        target_format,
+        &[
+            &kit.frame_layout,
+            &render_particles_layout,
+            &kit.knobs_layout,
+        ],
+        SIGNAL_FORMAT,
         Some(additive_blend()),
         "points pipeline",
     );
@@ -1803,6 +1905,8 @@ fn build_points(
         compute_forces_bg,
         forces_uniforms,
         render_particles_bg,
+        paint_bg,
+        paint_uniforms,
         count,
     }
 }
@@ -1842,54 +1946,6 @@ fn blend_state(blend: Blend) -> wgpu::BlendState {
     match blend {
         Blend::Add => additive_blend(),
         Blend::Over => over_blend(),
-    }
-}
-
-/// The size-dependent feedback resources: source + ping-pong textures, and
-/// both sides' bind groups prebuilt (no per-frame allocation).
-fn build_feedback_targets(
-    device: &wgpu::Device,
-    kit: &Kit,
-    width: u32,
-    height: u32,
-    swirl_uniforms: &wgpu::Buffer,
-) -> FeedbackTargets {
-    let source = make_signal_texture(device, width, height, "source signal");
-    let ping_pong = PingPong::new(device, width, height);
-
-    let feedback_bg = |prev: &wgpu::TextureView| {
-        device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("feedback bind group"),
-            layout: &kit.feedback_layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: swirl_uniforms.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::TextureView(prev),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::Sampler(&kit.sampler),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 3,
-                    resource: wgpu::BindingResource::TextureView(&source),
-                },
-            ],
-        })
-    };
-    let feedback_bgs = [
-        feedback_bg(&ping_pong.views[0]),
-        feedback_bg(&ping_pong.views[1]),
-    ];
-
-    FeedbackTargets {
-        source,
-        ping_pong,
-        feedback_bgs,
     }
 }
 

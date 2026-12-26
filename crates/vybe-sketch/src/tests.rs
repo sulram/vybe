@@ -5,7 +5,9 @@
 //! time); here we pin the sugar↔recipe seam that has no visual to guard it.
 
 use crate::recipe::Recipe;
-use crate::sugar::{Blend, Flatten, Hue, Pos, Swirl, circle, layers, mouse, particles, signal};
+use crate::sugar::{
+    Blend, Flatten, Hue, Pos, Signal, Swirl, circle, layers, mouse, particles, signal,
+};
 
 /// Float compare without tripping `clippy::float_cmp` — values here are exact
 /// round-trips, so any real epsilon does.
@@ -39,12 +41,30 @@ fn hanging_feedback_flattens_to_feedback() {
 
 #[test]
 fn particles_flatten_to_points_carrying_their_forces() {
-    let Recipe::Points { count, forces } = particles(1000).swirl(0.3).gravity(0.0, -0.2).flatten()
+    let Recipe::Points { count, forces, hue } =
+        particles(1000).swirl(0.3).gravity(0.0, -0.2).flatten()
     else {
         panic!("particles should flatten to Points");
     };
     assert_eq!(count, 1000);
     assert_eq!(forces.len(), 2);
+    assert!(hue.is_none(), "unpainted is white");
+}
+
+#[test]
+fn every_world_sources_a_loop() {
+    // Everything composes and feedbacks: the source keeps the world it is.
+    let source = |signal: Signal| match signal.feedback(Swirl::default()).flatten() {
+        Recipe::Feedback { source, .. } => *source,
+        _ => panic!("a hung feedback should flatten to Feedback"),
+    };
+    let cloud = || particles(10).hue(200.0);
+    assert!(matches!(
+        source(cloud().render()),
+        Recipe::Points { hue: Some(_), .. }
+    ));
+    let stack = source(crate::layers![cloud(), circle(0.1)].render());
+    assert!(matches!(stack, Recipe::Composite(layers) if layers.len() == 2));
 }
 
 #[test]

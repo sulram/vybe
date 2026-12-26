@@ -136,12 +136,6 @@ fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VsOut
     return out;
 }
 
-// Hue (degrees) + saturation + value -> RGB.
-fn hsv2rgb(h: f32, s: f32, v: f32) -> vec3<f32> {
-    let p = abs(fract(vec3<f32>(h / 360.0) + vec3<f32>(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0);
-    return v * mix(vec3<f32>(1.0), clamp(p - 1.0, vec3<f32>(0.0), vec3<f32>(1.0)), s);
-}
-
 @fragment
 fn fs(in: VsOut) -> @location(0) vec4<f32> {
     // The form out of the quad: a signed distance in scene units (negative
