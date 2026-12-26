@@ -93,6 +93,8 @@ settled decisions in [DECISIONS.md](docs/DECISIONS.md); what we intend to build 
   of its look: [its README](crates/vybe-egui/README.md). See it all:
   `cargo run -p vybe-egui --example gallery`.
 - `examples/patches/<name>/`, at the repo root — THE PATCHES.
+- `scripts/package.py` — makes the application of a program, GStreamer inside
+  or not: [PACKAGING.md](docs/PACKAGING.md).
 - `editors/vscode/` — `.vy` highlighting; its grammar is GENERATED, never edited.
 - Workspace — crates cut **by dependency, not by platform**:
   - `crates/vybe-cli` (`vybe run|render|check|api`; clap)

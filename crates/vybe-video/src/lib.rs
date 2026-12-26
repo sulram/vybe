@@ -47,6 +47,9 @@ impl GStreamer {
 /// whatever the machine has installed. With no such folder it does nothing,
 /// and the installed GStreamer plays.
 ///
+/// `scripts/package.py` of the repository puts the copy there: see
+/// [the guide](https://github.com/sulram/vybe/blob/main/docs/PACKAGING.md).
+///
 /// # Safety
 ///
 /// It sets environment variables, so call it first in `main`, before any

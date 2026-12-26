@@ -211,7 +211,8 @@ TS/JS, Lua and WASM remain on the horizon — consciously deferred.
 The full picture — lineage, principles, and the road — is in
 [VISION](docs/VISION.md). The *why* behind each decision lives in
 [DECISIONS](docs/DECISIONS.md); what's next in [ROADMAP](docs/ROADMAP.md); how
-the crates are cut in [ARCHITECTURE](docs/ARCHITECTURE.md); the vocabulary in [GLOSSARY](docs/GLOSSARY.md); the contributor rules in
+the crates are cut in [ARCHITECTURE](docs/ARCHITECTURE.md); how a program
+becomes an application in [PACKAGING](docs/PACKAGING.md); the vocabulary in [GLOSSARY](docs/GLOSSARY.md); the contributor rules in
 [AGENTS.md](AGENTS.md).
 
 ## Licence
