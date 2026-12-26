@@ -6,20 +6,21 @@
 [workspace]
 members = ["crates/*"]
 
-# The crates of the set, by path here and by version on crates.io. They go out
-# in this order, each after what it stands on.
+# The crates of the set, by path here and by version on crates.io.
 [workspace.dependencies]
 vybe-core = { path = "crates/vybe-core", version = "0.0.2" }
 vybe-sketch = { path = "crates/vybe-sketch", version = "0.0.2" }
 vybe-egui = { path = "crates/vybe-egui", version = "0.0.2" }
+vybe-video = { path = "crates/vybe-video", version = "0.0.2" }
+vybe-io = { path = "crates/vybe-io", version = "0.0.2" }
 
 [package]
 name = "vybe"
 version = "0.0.2"
 edition = "2024"
-rust-version = "1.85"
-description = "The vybe creative-coding set on Rust + wgpu (WebGPU), under one name: the core, and by feature the sketch language and the egui interface."
-authors = ["Marlus Araujo <mar251@gmail.com>"]
+rust-version = "1.92"
+description = "The vybe creative-coding set on Rust + wgpu (WebGPU), under one name: the core, and by feature the sketch language, the egui interface, video and OSC."
+authors = ["Marlus Araujo"]
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/sulram/vybe"
 readme = "README.md"
@@ -32,11 +33,16 @@ exclude = [".github/", "crates/", "docs/", "editors/", "examples/", "scripts/", 
 vybe-core.workspace = true
 vybe-sketch = { workspace = true, optional = true }
 vybe-egui = { workspace = true, optional = true }
+vybe-video = { workspace = true, optional = true }
+vybe-io = { workspace = true, optional = true }
 
 # With none, `vybe` is the core.
 [features]
 sketch = ["dep:vybe-sketch"] # `vybe::sketch`: the chains and the .vy patches
+tweak = ["sketch", "vybe-sketch?/tweak"] # sliders over a sketch
 egui = ["dep:vybe-egui"]     # `vybe::egui`: the interface, its look and controls
+video = ["sketch", "dep:vybe-video"] # `vybe::video`: needs GStreamer on the machine
+io = ["dep:vybe-io"]         # `vybe::io`: OSC
 
 # egui lays an interface out on the CPU each frame, slow in an unoptimised build.
 [profile.dev.package."*"]

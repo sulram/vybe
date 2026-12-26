@@ -4,9 +4,9 @@
 name = "vybe-egui"
 version = "0.0.2"
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.92"
 description = "An egui renderer on the vybe core, the Tekne DS theme, and the glue for a winit window."
-authors = ["Marlus Araujo <mar251@gmail.com>"]
+authors = ["Marlus Araujo"]
 license = "(MIT OR Apache-2.0) AND OFL-1.1 AND ISC" # the code; the fonts and the icons in fonts/
 repository = "https://github.com/sulram/vybe"
 keywords = ["egui", "gui", "wgpu", "theme", "widgets"]

@@ -175,10 +175,9 @@ impl Binding for OnKey {
             repeat: false,
             ..
         } = event
+            && *key == self.key
         {
-            if *key == self.key {
-                (self.action)(io);
-            }
+            (self.action)(io);
         }
     }
 }
@@ -205,11 +204,10 @@ impl Binding for KeyInput {
             repeat: false,
             ..
         } = event
+            && *key == self.key
         {
-            if *key == self.key {
-                let held = if *pressed { 1.0 } else { 0.0 };
-                io.inputs.set(&self.address, Value::Num(held));
-            }
+            let held = if *pressed { 1.0 } else { 0.0 };
+            io.inputs.set(&self.address, Value::Num(held));
         }
     }
 }
@@ -285,10 +283,11 @@ impl Binding for ArrowsNudge {
         let delta = if *shift { delta * self.shift } else { delta };
         let glob = resolve(&self.glob);
         for name in tune::names() {
-            if name.ends_with(axis) && glob_match(&glob, &name) {
-                if let Some(value) = tune::get(&name) {
-                    tune::set(&name, value + delta);
-                }
+            if name.ends_with(axis)
+                && glob_match(&glob, &name)
+                && let Some(value) = tune::get(&name)
+            {
+                tune::set(&name, value + delta);
             }
         }
     }

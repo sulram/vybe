@@ -39,3 +39,8 @@ pub use input::{Key, Rect, arrows_nudge, key_input, mouse_drag};
 pub use stage::Stage;
 pub use sugar::*;
 pub use tune::{key_cycle, tune};
+
+/// The README's sketch, compiled as a test.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

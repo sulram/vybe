@@ -1058,10 +1058,9 @@ fn lucide() -> Vec<Icon> {
             if let (true, Some(name)) = (
                 private,
                 glyph.and_then(|glyph| names.get(usize::from(glyph.0))),
-            ) {
-                if !name.is_empty() {
-                    named.entry(name.clone()).or_insert(character);
-                }
+            ) && !name.is_empty()
+            {
+                named.entry(name.clone()).or_insert(character);
             }
         });
     }

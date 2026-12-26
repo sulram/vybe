@@ -2,9 +2,9 @@
 name = "vybe-core"
 version = "0.0.2"
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.92"
 description = "The core of the vybe creative-coding set on Rust + wgpu (WebGPU): device bring-up, bind groups, passes and targets. Opens no window, owns no loop."
-authors = ["Marlus Araujo <mar251@gmail.com>"]
+authors = ["Marlus Araujo"]
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/sulram/vybe"
 keywords = ["creative-coding", "graphics", "wgpu", "webgpu"]

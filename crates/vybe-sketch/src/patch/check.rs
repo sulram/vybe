@@ -116,22 +116,21 @@ impl Checker<'_> {
                 Diagnostic::error(1, "this patch has nothing to show")
                     .help("add a node that draws:  dot = circle .2 hue 200"),
             );
-        } else if self.patch.scenes.is_empty() {
-            if let Some(last) = self
+        } else if self.patch.scenes.is_empty()
+            && let Some(last) = self
                 .patch
                 .nodes
                 .iter()
                 .rev()
                 .find(|n| !matches!(n.body, Body::Scalar(_)))
-            {
-                self.found.push(Diagnostic::note(
-                    last.line,
-                    format!(
-                        "no scenes declared: `{}` (the last node that draws) is what shows",
-                        last.name
-                    ),
-                ));
-            }
+        {
+            self.found.push(Diagnostic::note(
+                last.line,
+                format!(
+                    "no scenes declared: `{}` (the last node that draws) is what shows",
+                    last.name
+                ),
+            ));
         }
     }
 

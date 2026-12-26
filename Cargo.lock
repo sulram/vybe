@@ -3062,7 +3062,9 @@ version = "0.0.2"
 dependencies = [
  "vybe-core",
  "vybe-egui",
+ "vybe-io",
  "vybe-sketch",
+ "vybe-video",
 ]
 
 [[package]]

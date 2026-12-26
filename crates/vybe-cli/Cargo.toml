@@ -2,7 +2,7 @@
 name = "vybe-cli"
 version = "0.0.2"
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.92"
 description = "The `vybe` command: preview, render, check a .vy patch — the verification loop an author (human or model) closes alone."
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/sulram/vybe"
@@ -13,8 +13,8 @@ name = "vybe"
 path = "src/main.rs"
 
 [dependencies]
-vybe-sketch = { path = "../vybe-sketch" }
-vybe-video = { path = "../vybe-video", optional = true }
+vybe-sketch.workspace = true
+vybe-video = { workspace = true, optional = true }
 clap = { version = "4", features = ["derive"] }
 
 [features]

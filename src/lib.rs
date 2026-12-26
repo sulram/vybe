@@ -7,7 +7,10 @@
 //! | Feature | Module | Crate |
 //! |---|---|---|
 //! | `sketch` | `vybe::sketch` | `vybe-sketch`: the chains and the `.vy` patches |
+//! | `tweak` | | sliders over a sketch, for its named knobs |
 //! | `egui` | `vybe::egui` | `vybe-egui`: an interface, its look and its controls |
+//! | `video` | `vybe::video` | `vybe-video`: video with sound, through GStreamer |
+//! | `io` | `vybe::io` | `vybe-io`: OSC |
 //!
 //! Each is a crate of its own too, for a program that wants that one alone.
 //! A crate of the set stands on `vybe-core`, never on this one.
@@ -16,5 +19,9 @@ pub use vybe_core::*;
 
 #[cfg(feature = "egui")]
 pub use vybe_egui as egui;
+#[cfg(feature = "io")]
+pub use vybe_io as io;
 #[cfg(feature = "sketch")]
 pub use vybe_sketch as sketch;
+#[cfg(feature = "video")]
+pub use vybe_video as video;

@@ -94,11 +94,11 @@ pub(crate) fn cycle(key: Key) {
     let stepped = TUNES.with(|t| {
         let mut stepped = false;
         for entry in t.borrow_mut().iter_mut() {
-            if let Some((bound, count)) = entry.cycle {
-                if bound == key {
-                    entry.value = ((entry.value as u32 + 1) % count) as f32;
-                    stepped = true;
-                }
+            if let Some((bound, count)) = entry.cycle
+                && bound == key
+            {
+                entry.value = ((entry.value as u32 + 1) % count) as f32;
+                stepped = true;
             }
         }
         stepped

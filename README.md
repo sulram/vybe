@@ -11,6 +11,39 @@ feedback, layers, and a GPU point cloud are all one `Signal`: they compose, and
 the chain never breaks. Native today (macOS/Windows/Linux); a Raspberry Pi on a
 wall next.
 
+## Start
+
+```toml
+[dependencies]
+vybe = { version = "0.0.2", features = ["sketch"] }
+```
+
+```rust
+use vybe::sketch::*;
+
+fn main() {
+    circle(0.25).soft(1.0).hue(200.0).show();
+}
+```
+
+`vybe` is one name for a set of crates. Alone it is the core; each feature
+brings a part, and what is off is neither fetched nor compiled:
+
+| Feature | In the code | Crate | What |
+|---|---|---|---|
+| always | `vybe::device`, `pass`, `target`, `wgpu` | [`vybe-core`](https://crates.io/crates/vybe-core) | what a renderer on wgpu needs before it draws; no window, no loop |
+| `sketch` | `vybe::sketch` | [`vybe-sketch`](https://crates.io/crates/vybe-sketch) | the chains and the `.vy` patches, with their window |
+| `tweak` | | | sliders over a sketch, for its named knobs |
+| `egui` | `vybe::egui` | [`vybe-egui`](https://crates.io/crates/vybe-egui) | interfaces: egui with a look, controls and windows of its own |
+| `video` | `vybe::video` | [`vybe-video`](https://crates.io/crates/vybe-video) | video with sound; needs GStreamer on the machine |
+| `io` | `vybe::io` | [`vybe-io`](https://crates.io/crates/vybe-io) | OSC, in and out |
+
+Each crate works by itself too: a library stands on `vybe-core`, a program
+that wants the interface alone takes `vybe-egui`.
+
+It is early: the API changes from one 0.0.x to the next, and cargo never moves
+a project between them by itself. Rust 1.92 or newer.
+
 ## The patch
 
 A work is a plain-text file: one line per node, wires by name, scenes and
@@ -69,7 +102,7 @@ only the visual; all the wgpu hides in the lib.
 **A feedback loop, fed by its own geometry:**
 
 ```rust
-use vybe::sketch::*; // the feature `sketch`
+use vybe::sketch::*;
 
 circle(0.05)
     .soft(1.0)                              // a ball of light, not a disc
@@ -90,7 +123,7 @@ layers![
 .show();
 ```
 
-**Knobs you turn live** — name a value, get a slider:
+**Knobs you turn live** — name a value, get a slider (the feature `tweak`):
 
 ```rust
 live(|| {
@@ -107,7 +140,8 @@ live(|| {
 
 ## Run the gallery
 
-Every sketch in `crates/vybe-sketch/examples/` runs straight through Cargo — no tool, no config:
+In a clone of [the repository](https://github.com/sulram/vybe), every sketch in
+`crates/vybe-sketch/examples/` runs straight through Cargo — no tool, no config:
 
 ```
 cargo run -p vybe-sketch --example feedback              # a feedback loop fed by the chain itself
@@ -149,9 +183,8 @@ which is what lets TS and Lua drive the same engine later, without a rewrite.
 **Scene space** everywhere the artist looks: center `(0, 0)`, y-up, the shorter
 edge spans `-0.5..+0.5`, square on any aspect. Pixels only at the boundary.
 
-**One name for the set.** `vybe`, the root package, holds no code: it is the
-core, and by feature the crates that stand on it (`sketch`, `egui`). Each of
-them is a crate of its own too.
+**One name for the set.** `vybe`, the root package, holds no code: it gathers
+the crates in `crates/`, which stand on `vybe-core` and never on `vybe`.
 
 The **core** (`vybe-core`, in `crates/`) is what any renderer on wgpu
 needs before it draws: `device` (bring-up) · `bind` (texture, sampler and uniform
@@ -185,4 +218,8 @@ The full picture — lineage, principles, and the road — is in
 [VISION](docs/VISION.md). The *why* behind each decision lives in
 [DECISIONS](docs/DECISIONS.md); what's next in [ROADMAP](docs/ROADMAP.md); the
 vocabulary in [GLOSSARY](docs/GLOSSARY.md); the contributor rules in
-[CLAUDE.md](CLAUDE.md).
+[AGENTS.md](AGENTS.md).
+
+## Licence
+
+MIT or Apache-2.0, as you choose ([MIT](LICENSE-MIT), [Apache](LICENSE-APACHE)).

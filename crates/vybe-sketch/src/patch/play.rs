@@ -171,10 +171,10 @@ impl Player {
             }
         }
         // No scenes at all: the last node that draws is the picture.
-        if scenes.is_empty() {
-            if let Some(last) = patch.nodes.iter().rev().find(|n| draws(&n.name)) {
-                scenes.push((last.name.clone(), wire(&last.name)));
-            }
+        if scenes.is_empty()
+            && let Some(last) = patch.nodes.iter().rev().find(|n| draws(&n.name))
+        {
+            scenes.push((last.name.clone(), wire(&last.name)));
         }
 
         let mut sequences = HashMap::new();
@@ -310,11 +310,12 @@ impl Player {
         next.pace = self.pace;
         // A video that is still the same file keeps playing, uninterrupted.
         for (key, video) in &mut next.videos {
-            if let Some(old) = self.videos.remove(key) {
-                if old.path == video.path && old.looping == video.looping {
-                    let source = std::mem::replace(&mut video.source, old.source.clone());
-                    *video = Video { source, ..old };
-                }
+            if let Some(old) = self.videos.remove(key)
+                && old.path == video.path
+                && old.looping == video.looping
+            {
+                let source = std::mem::replace(&mut video.source, old.source.clone());
+                *video = Video { source, ..old };
             }
         }
         for (key, clip) in &mut next.sequences {
@@ -764,10 +765,9 @@ impl Player {
                 ..
             },
         ] = layers.as_slice()
+            && *alpha == 1.0
         {
-            if *alpha == 1.0 {
-                return layers.remove(0).recipe;
-            }
+            return layers.remove(0).recipe;
         }
         let folds = layers.iter().all(|layer| {
             matches!(&layer.recipe, Recipe::Shapes(s) if layer.blend == Blend::Over && (layer.alpha == 1.0 || s.len() <= 1))
