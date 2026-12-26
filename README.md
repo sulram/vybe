@@ -39,7 +39,7 @@ wall next.
 
 ```toml
 [dependencies]
-vybe = { version = "0.0.2", features = ["sketch"] }
+vybe = { version = "0.0.3", features = ["sketch"] }
 ```
 
 ```rust

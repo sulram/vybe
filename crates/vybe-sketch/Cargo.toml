@@ -1,6 +1,6 @@
 [package]
 name = "vybe-sketch"
-version = "0.0.2"
+version = "0.0.3"
 edition = "2024"
 rust-version = "1.92"
 description = "The sugar of vybe: the Signal chain and the .vy patch language, with their window and loop — the patch is the product, the chain is how it is born."
