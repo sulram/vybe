@@ -67,6 +67,7 @@ What is not in this table is egui's own, and wears the theme with no setup: `ui.
 | A panel taller than its room | `widget::scroll` | Scroll |
 | Rows inside rows, renamed and dragged | `tree::Tree` | Tree |
 | A note over the window | `toast::show` | Toasts |
+| A panel over the picture, moved and folded | `floating::floating`, in place of `egui::Window` | Windows, inside this one |
 | A second window of the system | egui's `ctx.show_viewport_deferred`, inside `window::run` | Windows |
 | A colour | the constants of `theme`, such as `theme::TEXT_MUTED` | Colours |
 | An icon | the constants of `icon`; each is a character, so it goes in any label | Icons |

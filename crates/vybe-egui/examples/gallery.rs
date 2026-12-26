@@ -8,6 +8,7 @@
 use std::sync::{Arc, Mutex};
 
 use vybe_core::{target::Capture, wgpu};
+use vybe_egui::floating::floating;
 use vybe_egui::row::{cells, row, row_with, value};
 use vybe_egui::section::{self, Section, Sections};
 use vybe_egui::toast::{self, Toast, Tone};
@@ -357,11 +358,9 @@ impl Gallery {
             return;
         }
         if ctx.embed_viewports() {
-            egui::Window::new("A second window")
-                .collapsible(false)
-                .resizable(false)
-                .default_pos([420.0, 240.0])
-                .show(ctx, |ui| contents(ui, &mut self.second.lock().unwrap()));
+            floating(ctx, "A second window", [420.0, 240.0], 330.0, |ui| {
+                contents(ui, &mut self.second.lock().unwrap());
+            });
             return;
         }
         let id = egui::ViewportId::from_hash_of("second");

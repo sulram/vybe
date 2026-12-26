@@ -7,7 +7,7 @@
 //! Zero cost when the feature is off; never compiled into default builds.
 
 use vybe_core::wgpu;
-use vybe_egui::{Panel as Egui, egui, icon, theme, widget};
+use vybe_egui::{Panel as Egui, egui, floating::floating, icon, theme, widget};
 use winit::window::Window;
 
 use crate::gpu::{Overlay, OverlayFrame};
@@ -37,34 +37,30 @@ impl Overlay for Panel {
 /// One row per picked knob — the whole UI. `root` is egui's transparent
 /// full-viewport layer; we only float a small window on top of it.
 fn tunes_ui(root: &mut egui::Ui) {
-    egui::Window::new("tunes")
-        .id(egui::Id::new("tunes"))
-        .default_pos([12.0, 12.0])
-        .default_width(320.0)
-        .resizable([true, false]) // as tall as its knobs
-        .show(root.ctx(), |ui| {
-            let mut changed = false;
-            tune::edit(|entries| {
-                // The sliders start on one line, after the longest name.
-                let font = egui::TextStyle::Body.resolve(ui.style());
-                let names = entries.iter().map(|e| {
-                    let name = e.name.clone();
-                    let laid = ui.painter().layout_no_wrap(name, font.clone(), theme::TEXT);
-                    laid.size().x
-                });
-                let label = names.fold(0.0, f32::max).ceil();
-                egui::ScrollArea::vertical()
-                    .auto_shrink([false, true])
-                    .show(ui, |ui| {
-                        for e in entries {
-                            changed |= knob(ui, label, e);
-                        }
-                    });
+    let ctx = root.ctx().clone();
+    floating(&ctx, "tunes", [12.0, 12.0], 320.0, |ui| {
+        let mut changed = false;
+        tune::edit(|entries| {
+            // The sliders start on one line, after the longest name.
+            let font = egui::TextStyle::Body.resolve(ui.style());
+            let names = entries.iter().map(|e| {
+                let name = e.name.clone();
+                let laid = ui.painter().layout_no_wrap(name, font.clone(), theme::TEXT);
+                laid.size().x
             });
-            if changed {
-                tune::mark_dirty(); // the shell re-describes the sketch next frame
-            }
+            let label = names.fold(0.0, f32::max).ceil();
+            egui::ScrollArea::vertical()
+                .auto_shrink([false, true])
+                .show(ui, |ui| {
+                    for e in entries {
+                        changed |= knob(ui, label, e);
+                    }
+                });
         });
+        if changed {
+            tune::mark_dirty(); // the shell re-describes the sketch next frame
+        }
+    });
 }
 
 /// The slider of one knob, and the button that takes it back to where the
@@ -143,12 +139,12 @@ mod tests {
         let window = ctx
             .memory(|m| m.area_rect(egui::Id::new("tunes")))
             .expect("the window of the knobs");
-        let row = window.bottom() - 20.0;
+        let row = window.bottom() - 24.0;
         click(&ctx, pos2(window.center().x, row));
         let turned = tune::get("reach").unwrap();
         assert!(turned > 0.25 && turned < 1.0, "{turned}");
         assert!(tune::take_dirty());
-        click(&ctx, pos2(window.right() - 22.0, row));
+        click(&ctx, pos2(window.right() - 26.0, row));
         assert_eq!(tune::get("reach"), Some(0.25));
         assert!(tune::take_dirty());
     }
