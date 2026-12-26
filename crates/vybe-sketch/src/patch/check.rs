@@ -475,7 +475,7 @@ impl Checker<'_> {
         if out.kind == OutKind::Kms && !cfg!(target_os = "linux") {
             self.found.push(Diagnostic::note(
                 out.line,
-                "`out kms` needs Linux KMS/DRM (vybe-stage-drm, 0.0.3); here it opens a window of the same shape",
+                "`out kms` needs Linux KMS/DRM, which has no player yet; here it opens a window of the same shape",
             ));
         }
     }
