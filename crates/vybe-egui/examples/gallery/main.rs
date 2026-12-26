@@ -19,10 +19,14 @@ use vybe_egui::widget::{
 };
 use vybe_egui::{Panel, egui, icon, theme};
 
-const SIZE: [f32; 2] = [960.0, 760.0];
+mod showcase;
+use showcase::Showcase;
+
+const SIZE: [f32; 2] = [1200.0, 760.0];
 
 #[derive(Clone, Copy, PartialEq)]
 enum Page {
+    Showcase,
     Controls,
     Switches,
     Widths,
@@ -36,7 +40,8 @@ enum Page {
     Icons,
 }
 
-const PAGES: [(Page, &str); 11] = [
+const PAGES: [(Page, &str); 12] = [
+    (Page::Showcase, "Showcase"),
     (Page::Controls, "Controls"),
     (Page::Switches, "Switches"),
     (Page::Widths, "Widths"),
@@ -52,6 +57,7 @@ const PAGES: [(Page, &str); 11] = [
 
 struct Gallery {
     page: Page,
+    showcase: Showcase,
     enabled: bool,
     name: String,
     number: f64,
@@ -94,7 +100,8 @@ impl Gallery {
     fn new() -> Self {
         let used = used();
         Self {
-            page: Page::Controls,
+            page: Page::Showcase,
+            showcase: Showcase::new(),
             enabled: true,
             name: "left".to_string(),
             number: -3.268,
@@ -145,6 +152,15 @@ impl Gallery {
                     }
                 });
             });
+        // The showcase is a program of its own, up to the edges.
+        if self.page == Page::Showcase {
+            let frame = egui::Frame::NONE;
+            let central = egui::CentralPanel::default().frame(frame);
+            let (corner, toast) = central.show(ui, |ui| self.showcase.show(ui)).inner;
+            self.toasts.extend(toast);
+            self.show_toasts(ui.ctx(), corner, 290.0);
+            return;
+        }
         egui::CentralPanel::default().show(ui, |ui| {
             // The icons keep their controls in sight and scroll under them.
             if self.page == Page::Icons {
@@ -163,17 +179,21 @@ impl Gallery {
                         Page::Windows => self.windows(ui),
                         Page::Colours => colours(ui),
                         Page::Letters => letters(ui),
-                        Page::Icons => {}
+                        Page::Showcase | Page::Icons => {}
                     });
             }
             self.second(ui.ctx());
             // Over every page, as over a program's window.
             let corner = ui.max_rect().right_bottom() - egui::vec2(8.0, 4.0);
-            let gone = toast::show(ui.ctx(), corner, 360.0, &self.toasts);
-            for i in gone.into_iter().rev() {
-                self.toasts.remove(i);
-            }
+            self.show_toasts(ui.ctx(), corner, 360.0);
         });
+    }
+
+    fn show_toasts(&mut self, ctx: &egui::Context, corner: egui::Pos2, width: f32) {
+        let gone = toast::show(ctx, corner, width, &self.toasts);
+        for i in gone.into_iter().rev() {
+            self.toasts.remove(i);
+        }
     }
 
     fn sections(&mut self, ui: &mut egui::Ui) {
@@ -1265,8 +1285,10 @@ fn pictures(folder: &std::path::Path) -> Result<(), String> {
         let mut gallery = Gallery::new();
         gallery.page = page;
         gallery.second.lock().unwrap().open = page == Page::Windows;
-        if page == Page::Toasts {
-            gallery.say_all();
+        match page {
+            Page::Showcase => gallery.toasts.push(gallery.showcase.copied()),
+            Page::Toasts => gallery.say_all(),
+            _ => {}
         }
         // egui measures in the first frames and settles in the last.
         for frame in 0..4 {

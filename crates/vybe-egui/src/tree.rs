@@ -290,6 +290,8 @@ impl<'a> Tree<'a> {
                 .max_rect(place)
                 .layout(layout);
             ui.scope_builder(builder, |ui| {
+                // An end that adds nothing still fills the row's height.
+                ui.set_min_size(place.size());
                 ui.spacing_mut().item_spacing.x = 2.0;
                 end(ui, i);
             });
@@ -610,6 +612,21 @@ mod tests {
         assert_eq!(seen(&["c", "f"]), "abcef");
         // A row that holds nothing has nothing to hide.
         assert_eq!(seen(&["a", "g"]), "abcdefg");
+    }
+
+    #[test]
+    fn a_row_with_nothing_at_its_end_keeps_its_height() {
+        let ctx = egui::Context::default();
+        theme::apply(&ctx);
+        let rows = [Row::new("a", 0), Row::new("b", 1), Row::new("c", 0)];
+        let mut tall = 0.0;
+        let _ = ctx.run_ui(egui::RawInput::default(), |ui| {
+            ui.spacing_mut().item_spacing.y = 0.0;
+            let top = ui.cursor().top();
+            Tree::new("t", &rows).tail(24.0).show(ui, |_, _| {});
+            tall = ui.cursor().top() - top;
+        });
+        assert_eq!(tall, 3.0 * HEIGHT);
     }
 
     #[test]

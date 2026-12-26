@@ -61,6 +61,12 @@ icons! {
     MOVE = "\u{e2e5}";
     SCALE = "\u{e2eb}";
     TURN = "\u{e2ea}";
+    PLAY = "\u{e13c}";
+    PAUSE = "\u{e12e}";
+    CIRCLE = "\u{e076}";
+    CIRCLE_DOT = "\u{e345}";
+    DROPLETS = "\u{e0b5}";
+    WIND = "\u{e1b0}";
 }
 
 /// Paints an icon with its drawing centred at `at`: a character's own box has
