@@ -1,0 +1,42 @@
+# vybe-egui: egui drawn on the core's wgpu. The renderer is ours because
+# egui-wgpu pins wgpu 29 while the core rides 30.
+[package]
+name = "vybe-egui"
+version = "0.0.2"
+edition = "2024"
+rust-version = "1.85"
+description = "An egui renderer on the vybe core, the Tekne DS theme, and the glue for a winit window."
+authors = ["Marlus Araujo <mar251@gmail.com>"]
+license = "(MIT OR Apache-2.0) AND OFL-1.1 AND ISC" # the code; the fonts and the icons in fonts/
+repository = "https://github.com/sulram/vybe"
+keywords = ["egui", "gui", "wgpu", "theme", "widgets"]
+categories = ["gui", "rendering"]
+
+[dependencies]
+vybe-core.workspace = true # the core; wgpu and bytemuck come through it
+bytemuck = { version = "1", features = ["derive"] } # structs -> bytes for the GPU
+egui = { version = "0.35", features = ["bytemuck"] }
+egui-winit = { version = "0.35", optional = true }
+winit = { version = "0.30", optional = true }
+pollster = { version = "0.4", optional = true } # blocks on wgpu's async
+
+[dev-dependencies]
+png = "0.18" # the picture the gallery writes
+pollster = "0.4"
+ttf-parser = "0.25" # the names of the whole icon font, for the gallery
+
+[[example]]
+name = "gallery"
+required-features = ["theme", "winit"]
+test = true
+
+[features]
+default = ["winit", "theme"]
+# The Tekne DS look: its colours and sizes on egui's style, with Space Grotesk
+# and JetBrains Mono embedded (both under the OFL 1.1, in `fonts/`). Off, the
+# crate is the renderer alone, without the weight of the fonts.
+theme = []
+# Window event translation on `Panel` (`Panel::new`, `Panel::event`,
+# `Panel::frame`), and `window::run`. Off, `Panel::headless` and `Panel::frame_raw` still work
+# from a caller's own `egui::RawInput`.
+winit = ["dep:egui-winit", "dep:winit", "dep:pollster"]

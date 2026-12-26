@@ -1,16 +1,24 @@
 # One workspace, crates cut by DEPENDENCY, not by platform (DECISIONS
-# 2026-09-20): the root package is the core, on wgpu and bytemuck alone; the
-# sugar (vybe-sketch) and whatever drags in a heavier or stranger dependency
-# (a window, OSC, a CLI, a file format) is a crate beside it.
+# 2026-09-20): vybe-core stands on wgpu and bytemuck alone; the sugar
+# (vybe-sketch), the interface (vybe-egui) and whatever drags in a heavier or
+# stranger dependency (a window, OSC, a CLI, a file format) is a crate on it.
+# The root package is the one name for them all: it holds no code.
 [workspace]
 members = ["crates/*"]
+
+# The crates of the set, by path here and by version on crates.io. They go out
+# in this order, each after what it stands on.
+[workspace.dependencies]
+vybe-core = { path = "crates/vybe-core", version = "0.0.2" }
+vybe-sketch = { path = "crates/vybe-sketch", version = "0.0.2" }
+vybe-egui = { path = "crates/vybe-egui", version = "0.0.2" }
 
 [package]
 name = "vybe"
 version = "0.0.2"
 edition = "2024"
 rust-version = "1.85"
-description = "The core of the vybe creative-coding set on Rust + wgpu (WebGPU): device bring-up, bind groups, passes and targets. Opens no window, owns no loop."
+description = "The vybe creative-coding set on Rust + wgpu (WebGPU), under one name: the core, and by feature the sketch language and the egui interface."
 authors = ["Marlus Araujo <mar251@gmail.com>"]
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/sulram/vybe"
@@ -18,10 +26,18 @@ readme = "README.md"
 keywords = ["creative-coding", "graphics", "wgpu", "webgpu", "generative-art"]
 categories = ["rendering", "visualization", "multimedia"]
 # Ship only what a consumer needs; dev docs, infra and the patches stay in the repo.
-exclude = [".github/", "docs/", "editors/", "examples/", "scripts/", "AGENTS.md", "CLAUDE.md", "rustfmt.toml"]
+exclude = [".github/", "crates/", "docs/", "editors/", "examples/", "scripts/", "AGENTS.md", "CLAUDE.md", "rustfmt.toml"]
 
-# Every dependency here is a version anchor for the crates around the core:
-# they reach wgpu and bytemuck through `vybe::wgpu` and `vybe::bytemuck`.
 [dependencies]
-wgpu = "30"
-bytemuck = "1"
+vybe-core.workspace = true
+vybe-sketch = { workspace = true, optional = true }
+vybe-egui = { workspace = true, optional = true }
+
+# With none, `vybe` is the core.
+[features]
+sketch = ["dep:vybe-sketch"] # `vybe::sketch`: the chains and the .vy patches
+egui = ["dep:vybe-egui"]     # `vybe::egui`: the interface, its look and controls
+
+# egui lays an interface out on the CPU each frame, slow in an unoptimised build.
+[profile.dev.package."*"]
+opt-level = 2

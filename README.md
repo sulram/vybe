@@ -69,7 +69,7 @@ only the visual; all the wgpu hides in the lib.
 **A feedback loop, fed by its own geometry:**
 
 ```rust
-use vybe::*;
+use vybe::sketch::*; // the feature `sketch`
 
 circle(0.05)
     .soft(1.0)                              // a ball of light, not a disc
@@ -149,7 +149,11 @@ which is what lets TS and Lua drive the same engine later, without a rewrite.
 **Scene space** everywhere the artist looks: center `(0, 0)`, y-up, the shorter
 edge spans `-0.5..+0.5`, square on any aspect. Pixels only at the boundary.
 
-Two packages. The **core** (`vybe`, the root) is what any renderer on wgpu
+**One name for the set.** `vybe`, the root package, holds no code: it is the
+core, and by feature the crates that stand on it (`sketch`, `egui`). Each of
+them is a crate of its own too.
+
+The **core** (`vybe-core`, in `crates/`) is what any renderer on wgpu
 needs before it draws: `device` (bring-up) · `bind` (texture, sampler and uniform
 groups) · `pass` (clear-and-draw, the bufferless pipeline) · `target` (textures
 to render into, the headless frame). It depends on wgpu and bytemuck, opens no
@@ -162,7 +166,10 @@ front-end: parse, check, play) · `objects` (gates, ramps, the scene fader) ·
 integrations enter through) · `stage` (clock, keystone, headless) · `gpu` (the
 node list, hidden) · `shell` (window) · `tweak` (the optional egui panel).
 
-Around it, a workspace of crates **cut by dependency, not by platform**:
+The **interface** (`vybe-egui`) is egui on the core, with a look, controls and
+windows of its own ([README](crates/vybe-egui/README.md)).
+
+Around them, a workspace of crates **cut by dependency, not by platform**:
 `vybe-cli` (the `vybe` command) · `vybe-video` (video with sound, through
 GStreamer) · `vybe-io` (OSC).
 

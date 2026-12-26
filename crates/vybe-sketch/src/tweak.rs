@@ -15,7 +15,7 @@
 
 use std::collections::HashMap;
 
-use vybe::wgpu;
+use vybe_core::wgpu;
 use winit::window::Window;
 
 use crate::gpu::{Overlay, OverlayFrame};

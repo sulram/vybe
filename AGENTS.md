@@ -60,9 +60,12 @@ settled decisions in [DECISIONS.md](docs/DECISIONS.md); what we intend to build 
   - any example: `VYBE_RENDER="at=2.5 size=500x500 out=frames" cargo run -p vybe-sketch --example dots`
   - fixed clock + scripted inputs = same pixels every run. Render, then read the PNG.
 - `cargo run -p vybe-cli -- check x.vy` before running; `… api` prints the vocabulary.
-- Layout — the root package `vybe` is THE CORE: what any renderer on wgpu
-  needs before it draws. It depends on wgpu and bytemuck, opens no window,
-  owns no loop, knows no file format:
+- Layout — the root package `vybe` is THE FACADE: one name for the set, no code.
+  It re-exports the core, and by feature `vybe::sketch` and `vybe::egui`. A
+  crate of the set depends on `vybe-core`, never on `vybe` (that is a cycle).
+- `crates/vybe-core` is THE CORE: what any renderer on wgpu needs before it
+  draws. It depends on wgpu and bytemuck, opens no window, owns no loop, knows
+  no file format (paths under `crates/vybe-core/`):
   - `src/device.rs` — adapter, device and queue bring-up.
   - `src/bind.rs` — layouts and groups for texture + sampler + uniforms.
   - `src/pass.rs` — clear-and-draw pass, bufferless pipeline, the two blends.
@@ -84,6 +87,10 @@ settled decisions in [DECISIONS.md](docs/DECISIONS.md); what we intend to build 
   - `src/tweak.rs` — the panel Overlay (feature `tweak`; egui, renderer ours).
   - `src/shaders/*.wgsl` — WGSL, embedded via `include_str!`.
   - `examples/*.rs` — THE SKETCHES.
+- `crates/vybe-egui` is THE INTERFACE, a standard addon on the core: egui's
+  renderer, a theme, controls and windows. What to use for what, and the rules
+  of its look: [its README](crates/vybe-egui/README.md). See it all:
+  `cargo run -p vybe-egui --example gallery`.
 - `examples/patches/<name>/`, at the repo root — THE PATCHES.
 - `editors/vscode/` — `.vy` highlighting; its grammar is GENERATED, never edited.
 - Workspace — crates cut **by dependency, not by platform**:
@@ -119,9 +126,8 @@ settled decisions in [DECISIONS.md](docs/DECISIONS.md); what we intend to build 
 - Generic material/effect systems; blend modes beyond `over`/`add`.
 - Our own A/V sync or audio pacing: a `Clip` keeps its own (GStreamer does it).
   The engine never paces sound.
-- UI in the core or default build — the feature-gated `tweak` panel is the
-  one sanctioned exception. If the remote ever needs real widgets, wrap egui
-  behind the `tweak` seam; do not grow the engine into a toolkit.
+- UI in the core, the sugar or a default build: an interface is `vybe-egui`, a
+  crate beside them. The feature-gated `tweak` panel is the one exception.
 
 ## How the engine grows
 

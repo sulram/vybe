@@ -1,0 +1,110 @@
+# vybe-egui
+
+egui on the [vybe](https://github.com/sulram/vybe) core, with the look of the Tekne design system: the renderer, the theme, the controls egui has no equivalent of, and a window to put them in.
+
+See everything live, one page for each kind of control:
+
+```sh
+cargo run -p vybe-egui --example gallery
+```
+
+`-- --png <folder>` writes a picture of each page.
+
+## First window
+
+```toml
+[dependencies]
+vybe-egui = { git = "https://github.com/sulram/vybe" }
+```
+
+The set under one name brings it too: `vybe`, with the feature `egui`, has this crate as `vybe::egui`.
+
+```rust,no_run
+use vybe_egui::{egui, icon, row, theme, widget, window};
+
+fn main() -> Result<(), String> {
+    let mut strips = 16;
+    let mut soft = 0.5;
+    window::run("Strips", [420.0, 240.0], move |ui| {
+        egui::CentralPanel::default().show(ui, |ui| {
+            widget::scroll(ui, |ui| {
+                row::row(ui, "strips", |ui| {
+                    ui.add(egui::DragValue::new(&mut strips));
+                    let reset = ui.add(widget::IconButton::new(icon::UNDO).says("Reset"));
+                    if widget::Hint::new("Reset").more("Back to 16.").over(reset).clicked() {
+                        strips = 16;
+                    }
+                });
+                row::row(ui, "softness", |ui| {
+                    theme::slider(ui, egui::Slider::new(&mut soft, 0.0..=1.0));
+                });
+            });
+        });
+    })
+}
+```
+
+Use the `egui` this crate exports: the types are then of the same version.
+
+## What to use
+
+What is not in this table is egui's own, and wears the theme with no setup: `ui.button`, `ui.checkbox`, `egui::DragValue`, `egui::ComboBox`.
+
+| For | Use | Page of the gallery |
+|---|---|---|
+| A button that is an icon, a tool that is lit | `widget::IconButton` | Controls |
+| A line of a list, a word that is chosen | `widget::choice`, `choose`, `Choice` | Controls |
+| One of a few ways | `widget::segmented`; in a panel, `segmented_wide` | Controls |
+| The one thing a bar is for | `widget::accent` | Controls |
+| Text to type | `widget::text_field` | Controls |
+| A slider | `theme::slider` | Controls |
+| What the pointer over a control reads | `widget::Hint`: the name, the keys, what it does | Controls |
+| A key of the keyboard, drawn | `widget::keycap` | Controls |
+| On or off, with an icon and a word for each | `widget::Switch` | Switches |
+| A label and its fields | `row::row`; `row::value` lines one field up at the right edge | Widths |
+| Several numbers that share a line | `row::cells` | Widths |
+| Parts of a panel that open and close | `section::Sections` | Sections |
+| A panel taller than its room | `widget::scroll` | Scroll |
+| Rows inside rows, renamed and dragged | `tree::Tree` | Tree |
+| A note over the window | `toast::show` | Toasts |
+| A second window of the system | egui's `ctx.show_viewport_deferred`, inside `window::run` | Windows |
+| A colour | the constants of `theme`, such as `theme::TEXT_MUTED` | Colours |
+| An icon | the constants of `icon`; each is a character, so it goes in any label | Icons |
+
+An icon of Lucide that `icon` does not name yet: a click on it in the gallery copies the line to add.
+
+## Rules of the look
+
+- **Nothing moves under the pointer.** A control has one size at rest, under the pointer, pressed and chosen. egui's `selectable_label`, `selectable_value` and `toggle_value` grow by their edge: use `choice`, `choose` or `IconButton`.
+- **A field has the background of its panel**, and is dark only while it is typed in or open.
+- **An icon button is a square** as tall as the fields and lists beside it.
+- **Every hint has one form**, the one `Hint` gives. A shortcut is written there, not in the label.
+- **A panel fits its width.** `row` puts the label beside the fields, or over them under `row::BESIDE` points.
+- **A colour comes from `theme`**, so its contrast is the one the tests hold: 4.5 for text, 3 for the edge of a control.
+
+`cargo test` holds the sizes and the contrast. A new control enters the gallery, and the table above, in the commit that brings it.
+
+## A program with its own loop
+
+`window::run` is for a program that is its interface and nothing else. One that draws a picture under its panels keeps its loop and uses `Panel`:
+
+- `Panel::new(device, format, window)` once.
+- `Panel::event(window, event)` for each event; true when egui took it.
+- `Panel::frame(..)` after the picture is drawn into the view. It returns how long egui can wait for its next frame.
+- `Panel::attach` and `frame_in` for each window beyond the first.
+- `Panel::headless` and `frame_raw` with no window, for a picture or a test.
+
+## Features
+
+| Feature | Default | Brings |
+|---|---|---|
+| `theme` | yes | the look, its fonts and icons, and every control above |
+| `winit` | yes | the events of a window, and `window::run` |
+
+With neither, the crate is `Renderer` and the headless `Panel`.
+
+## Licence
+
+MIT or Apache-2.0, as you choose ([MIT](LICENSE-MIT), [Apache](LICENSE-APACHE)). It covers the code; the name and the marks of Tekne stay with Tekne Studio.
+
+Space Grotesk and JetBrains Mono are embedded under the SIL Open Font License 1.1, and Lucide under the ISC licence; each text is in `fonts/`.

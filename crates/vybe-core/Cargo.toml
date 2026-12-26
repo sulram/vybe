@@ -1,0 +1,18 @@
+[package]
+name = "vybe-core"
+version = "0.0.2"
+edition = "2024"
+rust-version = "1.85"
+description = "The core of the vybe creative-coding set on Rust + wgpu (WebGPU): device bring-up, bind groups, passes and targets. Opens no window, owns no loop."
+authors = ["Marlus Araujo <mar251@gmail.com>"]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/sulram/vybe"
+keywords = ["creative-coding", "graphics", "wgpu", "webgpu"]
+categories = ["rendering", "multimedia"]
+
+# Every dependency here is a version anchor for the crates around the core:
+# they reach wgpu and bytemuck through `vybe_core::wgpu` and
+# `vybe_core::bytemuck`.
+[dependencies]
+wgpu = "30"
+bytemuck = "1"

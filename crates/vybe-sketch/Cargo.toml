@@ -11,7 +11,7 @@ keywords = ["creative-coding", "graphics", "wgpu", "webgpu", "generative-art"]
 categories = ["rendering", "visualization", "multimedia"]
 
 [dependencies]
-vybe = { path = "../.." }  # the core; wgpu comes through it
+vybe-core.workspace = true  # the core; wgpu comes through it
 winit = "0.30"
 pollster = "0.4"       # blocks on wgpu's async without pulling a whole runtime
 bytemuck = { version = "1", features = ["derive"] } # structs -> bytes for the GPU

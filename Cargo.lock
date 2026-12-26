@@ -3060,8 +3060,9 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 name = "vybe"
 version = "0.0.2"
 dependencies = [
- "bytemuck",
- "wgpu",
+ "vybe-core",
+ "vybe-egui",
+ "vybe-sketch",
 ]
 
 [[package]]
@@ -3071,6 +3072,28 @@ dependencies = [
  "clap",
  "vybe-sketch",
  "vybe-video",
+]
+
+[[package]]
+name = "vybe-core"
+version = "0.0.2"
+dependencies = [
+ "bytemuck",
+ "wgpu",
+]
+
+[[package]]
+name = "vybe-egui"
+version = "0.0.2"
+dependencies = [
+ "bytemuck",
+ "egui",
+ "egui-winit",
+ "png",
+ "pollster",
+ "ttf-parser",
+ "vybe-core",
+ "winit",
 ]
 
 [[package]]
@@ -3089,7 +3112,7 @@ dependencies = [
  "egui-winit",
  "png",
  "pollster",
- "vybe",
+ "vybe-core",
  "vybe-sketch",
  "winit",
 ]

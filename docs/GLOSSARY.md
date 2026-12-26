@@ -106,7 +106,8 @@ The *why* lives in [README.md](../README.md); settled decisions in
 
 | Term | Meaning |
 |------|---------|
-| **core** | The `vybe` package, at the repo root: device bring-up, bind groups, passes, targets and the headless frame. Depends on wgpu and bytemuck; opens no window, owns no loop, knows no file format. What every crate of the set stands on. |
+| **the facade** | The `vybe` package, at the repo root: one name for the set. It holds no code: the core, and by feature the crates on it, as `vybe::sketch` and `vybe::egui`. A crate of the set stands on `vybe-core`, never on the facade. |
+| **core** | `vybe-core`, in `crates/`: device bring-up, bind groups, passes, targets and the headless frame. Depends on wgpu and bytemuck; opens no window, owns no loop, knows no file format. What every crate of the set stands on. |
 | **sugar / standard addon** | `vybe-sketch`, in `crates/`: the chains, the patch, their window and loop — "don't touch it"; creating happens in sketches only (the Processing model, born on day 1). A *standard addon* ships with the core, under its licence and in its release. |
 | **the four modules** | The sugar's spine, one module per architecture layer: `sugar` (the chains) · `recipe` (the AST) · `gpu` (the node list, on the core) · `shell` (the winit loop). |
 | **sketch / kata** | One runnable example in `crates/vybe-sketch/examples/*.rs` — short, readable, only the visual. Each kata pulls exactly one new capability and leaves a design lesson. |

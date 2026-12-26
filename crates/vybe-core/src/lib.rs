@@ -1,0 +1,23 @@
+//! # vybe-core
+//!
+//! The core: what every renderer built on wgpu needs before it draws anything
+//! of its own. It opens no window, owns no loop and knows no file format.
+//!
+//! - [`device`] — bringing an adapter, a device and a queue up.
+//! - [`bind`] — bind group layouts and groups for the usual trio: a texture,
+//!   its sampler and a small uniform block.
+//! - [`pass`] — a render pass that clears and draws, and the bufferless
+//!   pipeline a full-screen stage is made of.
+//! - [`target`] — textures to render into, and [`target::Capture`], the frame
+//!   a headless render reads back as pixels.
+//!
+//! The crates around it — `vybe-sketch` first — reach wgpu and bytemuck
+//! through the re-exports below, so the whole set rides one version of each.
+
+pub mod bind;
+pub mod device;
+pub mod pass;
+pub mod target;
+
+pub use bytemuck;
+pub use wgpu;

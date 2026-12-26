@@ -1090,3 +1090,21 @@ nothing else competes.
 editor"). The editor returns — but as a front-end over the patch: the graph
 draws the language instead of rivaling it, which is what that entry actually
 feared. Its columnar reflection stands unchanged (LEGACY_FLOW.md).
+
+## 2026-12-26 — One name for the set: `vybe` is a facade over `vybe-core`
+
+**Decision.** The core is the crate `vybe-core`. `vybe`, the root package,
+holds no code: it re-exports the core, and by feature the crates that stand on
+it, `vybe::sketch` and `vybe::egui`. Every crate is published under its own
+name as well. `vybe-egui` ships with the set.
+
+**Why.** Someone starting out wants one line in `Cargo.toml` and one name in
+the code; someone who needs one piece wants that piece alone. Features give
+both, and what is off is neither fetched nor compiled. The core had the name
+`vybe`, and cargo refuses a cycle, so the package that gathers the crates
+cannot be the one they stand on.
+
+**Rejected.** *One crate with modules and features*: the core's dependency
+rule stops being something the manifest proves. *Only separate crates*: every
+program lists and pins each of them. *A new name for the facade*: `vybe` is the
+name people look for.

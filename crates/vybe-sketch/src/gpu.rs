@@ -26,13 +26,13 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use bytemuck::Zeroable;
-use vybe::bind::{
+use vybe_core::bind::{
     linear_clamp_sampler, sampled_group, sampled_layout, sampler_entry, texture_entry,
     uniform_buffer, uniform_entry,
 };
-use vybe::pass::{self, additive_blend, bufferless_pipeline, over_blend};
-use vybe::target::{self, Capture};
-use vybe::wgpu;
+use vybe_core::pass::{self, additive_blend, bufferless_pipeline, over_blend};
+use vybe_core::target::{self, Capture};
+use vybe_core::wgpu;
 use winit::window::Window;
 
 use crate::media::{self, Pixels};
@@ -1365,7 +1365,7 @@ impl State {
 
         let instance = wgpu::Instance::default();
         let surface = instance.create_surface(window.clone()).unwrap();
-        let (adapter, device, queue) = vybe::device::request(&instance, Some(&surface)).await;
+        let (adapter, device, queue) = vybe_core::device::request(&instance, Some(&surface)).await;
 
         // Configure the window's swapchain.
         let caps = surface.get_capabilities(&adapter);
@@ -1542,7 +1542,7 @@ impl Headless {
         keep_alpha: bool,
     ) -> Self {
         let instance = wgpu::Instance::default();
-        let (_, device, queue) = pollster::block_on(vybe::device::request(&instance, None));
+        let (_, device, queue) = pollster::block_on(vybe_core::device::request(&instance, None));
         let capture = Capture::new(&device, width, height);
 
         let [width, height] = capture.size();
