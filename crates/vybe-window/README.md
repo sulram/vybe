@@ -71,4 +71,4 @@ A program with several windows, or with a loop of its own, uses `Gpu` and `Pane`
 
 ## Trying it
 
-`cargo test` checks the pace of the loop, with no window; `cargo run --example trial` opens one that puts itself to the test in some twenty seconds (size, full screen, minimised), and `cargo run --example trial pieces` tries the pieces alone, `refusal` a program that could not be made. `cargo run --example pulse` is the least program.
+`cargo test` checks the pace of the loop, with no window; `cargo run --example trial` opens one that puts itself to the test in some ten seconds (size, full screen, minimised), and `cargo run --example trial pieces` tries the pieces alone, `refusal` a program that could not be made. `cargo run --example pulse` is the least program.

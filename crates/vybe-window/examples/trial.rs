@@ -1,5 +1,5 @@
 //! A window that puts itself to the test and says what it found: what `cargo
-//! test` cannot check, for a window needs a screen. It takes some twenty
+//! test` cannot check, for a window needs a screen. It takes some ten
 //! seconds and no hand; leave the machine alone meanwhile.
 
 use std::sync::Arc;
@@ -24,8 +24,11 @@ const STEPS: [&str; 11] = [
     "rests while minimised",
     "comes back, with a short frame",
 ];
-/// How long a step lasts: a system animates its windows.
-const STEP: Duration = Duration::from_millis(2400);
+/// How long a step lasts. A system takes its time to animate a window into its
+/// full screen and out of it.
+fn lasts(step: usize) -> Duration {
+    Duration::from_millis(if matches!(step, 5 | 6) { 2000 } else { 700 })
+}
 
 struct Trial {
     proxy: EventLoopProxy<()>,
@@ -43,23 +46,23 @@ struct Trial {
 
 impl Trial {
     fn settled(&self) -> bool {
-        self.since.elapsed() > STEP / 2
+        self.since.elapsed() > lasts(self.step) / 2
     }
 
     fn passed(&self, cx: &Context) -> bool {
         match self.step {
-            0 => self.frames > 15 && cx.rate() > 20.0,
+            0 => self.frames > 10 && cx.rate() > 20.0,
             1 => self.frames <= self.events,
-            2 => (8..=14 + self.events).contains(&self.frames),
+            2 => (2..=5 + self.events).contains(&self.frames),
             3 => (1..=1 + self.events).contains(&self.frames),
             4 => cx.size() == [900, 500],
-            5 => cx.is_fullscreen() && cx.size()[0] > 900 && self.frames > 15,
-            7 => cx.is_fullscreen() && cx.size()[0] > 900 && self.frames > 15,
+            5 => cx.is_fullscreen() && cx.size()[0] > 900 && self.frames > 10,
+            7 => cx.is_fullscreen() && cx.size()[0] > 900 && self.frames > 10,
             6 | 8 => !cx.is_fullscreen() && cx.size() == self.small,
             // A pointer that moves turns the loop too, at the pace of the screen: a
             // loop that spins turns it thousands of times.
             9 => cx.is_hidden() && self.frames == 0 && self.turns < 1000,
-            _ => !cx.is_hidden() && self.frames > 15 && self.longest <= 0.1,
+            _ => !cx.is_hidden() && self.frames > 10 && self.longest <= 0.1,
         }
     }
 
@@ -123,7 +126,7 @@ impl App for Trial {
         if self.settled() {
             self.turns += 1;
         }
-        if self.since.elapsed() < STEP {
+        if self.since.elapsed() < lasts(self.step) {
             return;
         }
         let passed = self.passed(cx);
@@ -150,7 +153,7 @@ impl App for Trial {
             // It comes once this step has settled.
             let proxy = self.proxy.clone();
             std::thread::spawn(move || {
-                std::thread::sleep(STEP * 3 / 4);
+                std::thread::sleep(lasts(3) * 3 / 4);
                 let _ = proxy.send_event(());
             });
         }
