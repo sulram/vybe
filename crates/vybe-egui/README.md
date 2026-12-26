@@ -63,7 +63,7 @@ What is not in this table is egui's own, and wears the theme with no setup: `ui.
 | What the pointer over a control reads | `widget::Hint`: the name, the keys, what it does | Controls |
 | A key of the keyboard, drawn | `widget::keycap` | Controls |
 | On or off, with an icon and a word for each | `widget::Switch` | Switches |
-| A label and its fields | `row::row`; `row::value` lines one field up at the right edge | Widths |
+| A label and its fields | `row::row`; `row::value` lines one field up at the right edge, `theme::VALUE` wide as a slider's box | Widths |
 | Several numbers that share a line | `row::cells` | Widths |
 | Parts of a panel that open and close | `section::Sections` | Sections |
 | A panel taller than its room | `widget::scroll` | Scroll |

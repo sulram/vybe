@@ -188,6 +188,10 @@ pub fn contrast(a: Color32, b: Color32) -> f32 {
     a.max(b) / a.min(b)
 }
 
+/// The width of the box of a value: a slider's own, and what `row::value`
+/// takes where its rows stand near sliders, so every box of a panel lines up.
+pub const VALUE: f32 = 84.0;
+
 /// A slider whose rail shows: egui paints the rail in the colour of a
 /// resting control, which this theme leaves clear. The part up to
 /// the handle is lighter, so the value reads at a glance. It fills the width
@@ -197,9 +201,8 @@ pub fn slider(ui: &mut egui::Ui, slider: egui::Slider<'_>) -> egui::Response {
         let visuals = ui.visuals_mut();
         visuals.widgets.inactive.bg_fill = RAIL;
         visuals.selection.bg_fill = grey(150);
-        let value = 84.0;
-        let rail = ui.available_width() - value - ui.spacing().item_spacing.x;
-        ui.spacing_mut().interact_size.x = value;
+        let rail = ui.available_width() - VALUE - ui.spacing().item_spacing.x;
+        ui.spacing_mut().interact_size.x = VALUE;
         ui.spacing_mut().slider_width = rail.max(48.0);
         ui.add(slider.trailing_fill(true))
     })

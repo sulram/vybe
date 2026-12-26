@@ -320,7 +320,7 @@ impl Gallery {
                         0 => field.speed(0.1).max_decimals(0),
                         _ => field.speed(0.01).max_decimals(2),
                     };
-                    value(ui, name, 72.0, |ui| ui.add(field));
+                    value(ui, name, theme::VALUE, |ui| ui.add(field));
                 }
             });
             let says = format!("{:.0} s", self.steps.iter().sum::<f64>());
@@ -331,7 +331,7 @@ impl Gallery {
                 {
                     let field = egui::DragValue::new(&mut self.steps[i]);
                     let field = field.speed(0.05).max_decimals(1).suffix(" s");
-                    value(ui, name, 72.0, |ui| ui.add(field));
+                    value(ui, name, theme::VALUE, |ui| ui.add(field));
                 }
             });
         });

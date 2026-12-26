@@ -254,7 +254,7 @@ impl Showcase {
                 knob(ui, "Radius", &mut stone.radius, 0.03..=0.3);
                 for (axis, at) in [("Across", &mut stone.at.x), ("Down", &mut stone.at.y)] {
                     let field = egui::DragValue::new(at).speed(0.002).max_decimals(2);
-                    value(ui, axis, 72.0, |ui| ui.add(field));
+                    value(ui, axis, theme::VALUE, |ui| ui.add(field));
                 }
             });
         });
