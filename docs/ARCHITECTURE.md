@@ -1,33 +1,37 @@
 # How vybe is built
 
-**Core/sketch separation (the Processing model).** The engine is a lib —
-"don't touch it". You create only in **sketches**
-(`crates/vybe-sketch/examples/*.rs`). The boundary is crate/module, not language —
-which is what lets TS and Lua drive the same engine later, without a rewrite.
+A workspace of crates cut by dependency: each heavier or stranger dependency (a window, egui, GStreamer, a file format) is in a crate of its own, so a program compiles only what it uses.
 
-**Scene space** everywhere the artist looks: center `(0, 0)`, y-up, the shorter
-edge spans `-0.5..+0.5`, square on any aspect. Pixels only at the boundary.
+| Crate | What | Stands on |
+|---|---|---|
+| `vybe-core` | device, passes, targets, corner warp, the traits of a video clip | wgpu, bytemuck |
+| `vybe-sketch` | the chains, the `.vy` patches, their window and headless render | `vybe-core`, winit |
+| `vybe-egui` | egui on the core, with a look, controls and windows | `vybe-core`, egui |
+| `vybe-video` | video with sound | `vybe-core`, GStreamer |
+| `vybe-io` | OSC, and a projector's calibration on disk | rosc |
+| `vybe-cli` | the `vybe` command: run, render and check a patch | `vybe-sketch` |
+| `vybe` | one name for the set, by feature; it holds no code | the libraries above |
 
-**One name for the set.** `vybe`, the root package, holds no code: it gathers
-the crates in `crates/`, which stand on `vybe-core` and never on `vybe`.
+A library depends on `vybe-core`; a program may use `vybe`. The core opens no window, owns no loop and knows no file format.
 
-The **core** (`vybe-core`, in `crates/`) is what any renderer on wgpu
-needs before it draws: `device` (bring-up) · `bind` (texture, sampler and uniform
-groups) · `pass` (clear-and-draw, the bufferless pipeline) · `target` (textures
-to render into, the headless frame) · `warp` (four corners, as a homography) ·
-`clip` (what a moving picture is). It depends on wgpu and bytemuck, opens no
-window and owns no loop.
+## Terms
 
-The **sugar** (`vybe-sketch`, a standard addon in `crates/`) stands on it, one
-module per layer — `sugar` (the chains) · `patch` (the `.vy`
-front-end: parse, check, play) · `objects` (gates, ramps, the scene fader) ·
-`recipe` (what gets drawn) · `tune` (named knobs) · `input` (the one seam
-integrations enter through) · `stage` (clock, keystone, headless) · `gpu` (the
-node list, hidden) · `shell` (window) · `tweak` (the optional egui panel).
+| Term | Meaning |
+|---|---|
+| **Signal** | what flows along a chain: a texture on the GPU |
+| **Chain** | a sketch in Rust: links that describe a picture and end in `.show()` |
+| **Patch** | the same description as text, a `.vy` file: one node a line |
+| **Recipe** | what both become: a list of nodes, drawn each frame |
+| **`.render()`** | where geometry or particles become a texture, ready for feedback |
+| **Scene space** | centre `(0, 0)`, y up, the shorter side of the picture is 1, units square on any aspect |
+| **Tune** | a named value with a range, which a panel or a key can turn |
 
-The **interface** (`vybe-egui`) is egui on the core, with a look, controls and
-windows of its own ([README](../crates/vybe-egui/README.md)).
+## Inside vybe-sketch
 
-Around them, a workspace of crates **cut by dependency, not by platform**:
-`vybe-cli` (the `vybe` command) · `vybe-video` (video with sound, through
-GStreamer) · `vybe-io` (OSC, and a calibration on disk).
+`sugar` holds the chains and `patch` the `.vy` language (parse, check, play). Both build a `recipe`, which `gpu` draws: every node renders into its own texture, and one last pass lands the picture on a window or on a headless frame. `stage` holds the clock, `shell` the window, `tweak` the optional panel.
+
+Whatever comes from outside enters through a trait: `Binding` for live values, `Overlay` for a panel, `Decoder` and `Clip` for video. The library behind it stays in its own crate.
+
+A node keeps its state by its key, so a picture can be described again each frame, or its patch saved while it plays, and trails and particles go on.
+
+Rendering without a window uses a fixed clock and scripted inputs: the same command gives the same pixels on the same machine. The tests compare a chain with its patch that way.

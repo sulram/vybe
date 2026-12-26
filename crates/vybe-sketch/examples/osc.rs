@@ -1,9 +1,6 @@
-//! Six oscillators, TouchDesigner-style: the same motion link, six waveforms.
-//!
-//! The kata that pulled the `Osc` menu into `Wave`: sine, cosine, triangle,
-//! ramp, square, pulse — one row each, swinging horizontally. The waveform's
-//! character shows as movement: sine eases, ramp sweeps and snaps back,
-//! square teleports between sides, pulse mostly waits.
+//! Six oscillators: the same motion, six waveforms, one row each, swinging
+//! sideways. Sine eases, ramp sweeps and snaps back, square jumps between the
+//! sides, pulse mostly waits.
 //!
 //! Run with:  cargo run --example osc
 

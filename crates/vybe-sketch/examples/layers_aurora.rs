@@ -1,17 +1,11 @@
-//! Two worlds in one frame: a quiet field of dots, and a rainbow orbit that
-//! remembers where it's been. The kata that pulled **compositing** — `layers()`
-//! stops meaning "stack geometry" and starts meaning "stack worlds": feedback
-//! lives on one layer without smearing the other.
+//! Two layers in one frame: a still field of dots, and a rainbow orbit that
+//! leaves a trail. The feedback lives on one layer and leaves the other sharp.
 //!
-//! How it reads. The outer `layers([..])` composites two [`Signal`]s. The
-//! engine notices one carries feedback and leaves the cheap single-pass path
-//! for offscreen-per-layer + a compositor. The stack asks for `Add` — this is
-//! a sky made of light, summed onto the floor: black adds nothing, so the dots
-//! show through wherever the trail has faded to dark. (Bare, the stack would
-//! composite `over` — the sky *covering* the floor by its coverage instead.)
-//! The inner `layers(..).render().feedback(..)` is the older move (a whole
-//! stack folded into ONE loop, from `rainbow_trails`), now itself just one
-//! layer in the stack. Two meanings of `layers`, composing cleanly.
+//! The stack asks for `Add`, since the orbit is light: black adds nothing, so
+//! the dots show wherever the trail has faded. Without it a stack composites
+//! `over`, and the orbit covers the field by its coverage. The inner
+//! `layers(..).render().feedback(..)` puts a whole stack into one loop, which is
+//! then one layer of the outer stack.
 //!
 //! Run with:  cargo run --example layers_aurora
 

@@ -1,9 +1,5 @@
-//! The first kata, purified: a feedback loop fed by the chain itself.
-//!
-//! In Phase 0 the light source lived hardcoded inside the feedback shader —
-//! the necessary hack that kept the loop from starting black and staying
-//! black. The `.render()` bridge made it honest: the source is now geometry,
-//! described in the language. Same soul, no hack.
+//! A feedback loop fed by the chain itself: a soft circle is drawn into a
+//! texture, and the loop turns and fades what it drew before.
 //!
 //! Run with:  cargo run --example feedback
 

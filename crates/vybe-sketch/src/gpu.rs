@@ -1,5 +1,4 @@
-//! THE GPU CORE — all of wgpu, hidden behind the knobs (Principle 4). Nothing
-//! in this module ever shows up in a sketch.
+//! All of wgpu that a sketch needs. Nothing in this module shows up in one.
 //!
 //! **The shape of it.** A [`Recipe`] flattens into a list of *nodes* in
 //! dependency order; every node renders into its own signal texture, and a mix
@@ -40,7 +39,7 @@ use crate::recipe::{Fit, Force, Form, Image, Recipe, Stream, Stroke};
 use crate::stage::Warp;
 use crate::sugar::{Blend, Hue, Osc, Swirl};
 
-/// Signal format: float16 per channel, like Braid/Satin. HDR headroom so the
+/// Signal format: float16 per channel. HDR headroom so the
 /// feedback can accumulate without clipping too early.
 const SIGNAL_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 
@@ -1022,7 +1021,7 @@ impl Engine {
 
     /// The texture of an image file — decoded and uploaded once, then shared.
     /// A file that won't load is one clear pixel and one line on stderr: the
-    /// picture goes on (Principle 3); `vybe check` is where it's an error.
+    /// picture goes on; `vybe check` is where it's an error.
     fn image(&mut self, path: &Path) -> Rc<ImageTex> {
         if let Some(tex) = self.images.get(path) {
             return tex.clone();
@@ -1143,7 +1142,7 @@ impl Engine {
                     target,
                 } => {
                     let mut pass = pass::begin(encoder, target, "image pass", clear);
-                    // An empty sequence draws nothing (Principle 2).
+                    // An empty sequence draws nothing.
                     if !bgs.is_empty() {
                         let index = image.index.min(bgs.len() - 1);
                         let quad = fit_quad(

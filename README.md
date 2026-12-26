@@ -26,14 +26,10 @@ fn main() {
 }
 ```
 
-> A Hydra with the soul of Braid, a base of Rust, and many tongues —
-> but one that starts, as they all did, with a single shader on screen.
-
-A sovereign creative-coding engine in **Rust + wgpu (WebGPU)**. One core, many
-front-ends — **the patch is the product; the chain is how it is born.** Geometry,
-feedback, layers, and a GPU point cloud are all one `Signal`: they compose, and
-the chain never breaks. Native today (macOS/Windows/Linux); a Raspberry Pi on a
-wall next.
+Shapes, feedback, layers, particles and video for live visuals, in **Rust** on
+**wgpu**, inspired by Olivia Jack's Hydra and Dimitre's Braid. Write a picture
+as a chain in Rust or as a patch in a text file. It runs on macOS, Windows and
+Linux.
 
 ## Start
 
@@ -71,8 +67,7 @@ a project between them by itself. Rust 1.92 or newer.
 ## The patch
 
 A work is a plain-text file: one line per node, wires by name, scenes and
-transitions, one output. Short enough to read aloud, closed enough that a model
-can't get it wrong.
+transitions, one output.
 
 ```
 held  = osc /key/space  debounce .05       # a gate: 0 or 1
@@ -92,22 +87,21 @@ charged -> waiting   t = 0 & held off    cut
 burst   -> waiting   held off            fade 1.5s
 ```
 
-And the loop that makes it writable by something that can't see a screen:
+The `vybe` command checks it, draws it and plays it:
 
 ```
 vybe check  face.vy                                   # mistakes, before any GPU work
 vybe render face.vy --at 0s,2s,4.5s --osc "/hands 1 @1s" --out frames/
 vybe run    face.vy --key space=/hands                # a key stands in for the sensor;
                                                       # save the file and the window follows
-vybe api                                              # the whole vocabulary, for a model's context
+vybe api                                              # the whole vocabulary
 ```
 
-Headless rendering is deterministic — fixed clock, scripted inputs, same pixels
-every time — so a patch and its Rust twin are compared pixel for pixel.
+`render` uses a fixed clock and scripted inputs, so the same command gives the
+same pixels.
 
 **Video, with its sound.** `main = video clip.mov fit vol .8` plays a file through
-GStreamer — hardware decode, picture and sound kept in sync by GStreamer itself,
-the volume following the scene's fade. It needs GStreamer installed
+GStreamer, and its volume follows the scene's fade. It needs GStreamer installed
 (`brew install gstreamer`; on Debian / Raspberry Pi OS the `gstreamer1.0-*`
 packages); without it, `cargo build -p vybe-cli --no-default-features` builds a
 `vybe` that runs every patch that has no `video`. `cargo run -p vybe-video
@@ -120,9 +114,6 @@ reload the window. The grammar is generated from the engine's own vocabulary
 
 ## The chain
 
-Nobody loves an engine — they love the language. A sketch is short, readable,
-only the visual; all the wgpu hides in the lib.
-
 **A feedback loop, fed by its own geometry:**
 
 ```rust
@@ -132,12 +123,12 @@ circle(0.05)
     .soft(1.0)                              // a ball of light, not a disc
     .hue(Hue { base: 200.0, drift: 25.0 })  // color drifting around the wheel
     .wave(Wave::default())                  // a slow orbit
-    .render()                               // the bridge: geometry → texture
+    .render()                               // geometry becomes a texture
     .feedback(Swirl { decay: 0.16, angle: 0.9, scale: 0.74 })
     .show();
 ```
 
-**Worlds of different types, stacked top-first:**
+**Layers of different types, the first in front:**
 
 ```rust
 layers![
@@ -161,16 +152,13 @@ live(|| {
 .show();
 ```
 
-> **Signal is the heart. Everything that flows in or out of a Signal is an
-> addon. The graph is how Signals connect. And each language is just a way to
-> write the chain.**
-
 ## Run the gallery
 
 In a clone of [the repository](https://github.com/sulram/vybe), every sketch in
-`crates/vybe-sketch/examples/` runs straight through Cargo — no tool, no config:
+`crates/vybe-sketch/examples/` runs through Cargo:
 
 ```
+cargo run --release -p vybe-sketch --example particles_river   # the picture above
 cargo run -p vybe-sketch --example feedback              # a feedback loop fed by the chain itself
 cargo run -p vybe-sketch --example dots                  # a grid of dots that swell near the mouse
 cargo run -p vybe-sketch --example layers_over           # particles composited over a soft field
@@ -191,29 +179,17 @@ cargo run -p vybe-cli -- run crates/vybe-sketch/examples/patches/stack/stack.vy 
 cargo run -p vybe-cli -- run crates/vybe-sketch/examples/patches/scenes/scenes.vy     # scenes; hold SPACE
 ```
 
-**A picture with a size of its own.** A patch says how big its picture is apart
-from the projector's output — `out window 1920x1200  picture 1200x1200` — and
-names the calibration and the remote it answers to: `keystone <file>  remote
-<port>`. `vybe run` previews the picture at rest; a player built on `vybe-sketch`
-honours the rest of the line — the four corners, fullscreen, the remote over OSC —
-so a patch moves from the desk to another machine unchanged. The full piece:
-`crates/vybe-sketch/examples/patches/map-show/` (run its `make-media.sh` once —
-vybe renders its own media).
+**For projection**, a patch says how big its picture is apart from the output, and
+names its calibration: `out window 1920x1200  picture 1200x1200  keystone face.json`.
+`vybe run` shows the picture at rest; a player of your own, built on
+`vybe-sketch`, applies the four corners.
 
-## Where it's going
+## More
 
-**Now — the patch runs on a laptop** (here, mostly). **Next — the patch runs
-on the wall**: a KMS/DRM output with no desktop, hardware video, audio, and four
-Raspberry Pi 5s around a cube. Multi-Sugar happened sooner than planned, and as a
-text format rather than a language binding: the `.vy` *is* the second dialect.
-TS/JS, Lua and WASM remain on the horizon — consciously deferred.
-
-The full picture — lineage, principles, and the road — is in
-[VISION](docs/VISION.md). The *why* behind each decision lives in
-[DECISIONS](docs/DECISIONS.md); what's next in [ROADMAP](docs/ROADMAP.md); how
-the crates are cut in [ARCHITECTURE](docs/ARCHITECTURE.md); how a program
-becomes an application in [PACKAGING](docs/PACKAGING.md); the vocabulary in [GLOSSARY](docs/GLOSSARY.md); the contributor rules in
-[AGENTS.md](AGENTS.md).
+- [ARCHITECTURE](docs/ARCHITECTURE.md): how the crates are cut, and the terms
+- [PACKAGING](docs/PACKAGING.md): a program as an application, with GStreamer inside or not
+- [ROADMAP](docs/ROADMAP.md): what comes next
+- [CONTRIBUTING](CONTRIBUTING.md): commands and rules
 
 ## Licence
 

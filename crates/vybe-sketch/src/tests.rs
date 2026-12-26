@@ -17,7 +17,7 @@ fn approx(a: f32, b: f32) -> bool {
 
 #[test]
 fn empty_signal_flattens_to_no_strokes() {
-    // Principle 2: empty is the identity — it describes cleanly and shows black.
+    // Empty is the identity — it describes cleanly and shows black.
     let Recipe::Shapes(strokes) = signal().flatten() else {
         panic!("empty signal should flatten to Shapes");
     };
@@ -69,7 +69,7 @@ fn every_world_sources_a_loop() {
 
 #[test]
 fn zero_inputs_clamp_instead_of_degenerating() {
-    // Principle 3: every value is valid. grid(0,0) and particles(0) cannot make
+    // Every value is valid. grid(0,0) and particles(0) cannot make
     // a degenerate zero — they clamp up to one.
     let Recipe::Shapes(strokes) = circle(0.1).grid(0, 0).render().flatten() else {
         panic!("grid should still flatten to Shapes");

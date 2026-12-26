@@ -1,8 +1,7 @@
-//! A circle follows the mouse; the feedback turns motion into memory.
+//! A circle follows the mouse, and the feedback keeps its path.
 //!
-//! The kata that pulled the bridge: `.render()` turns geometry into a texture
-//! signal, and from there the chain flows through the Braid world. The chain
-//! never breaks — it changes signal type at exactly that link.
+//! `.render()` turns geometry into a texture signal; the links after it work
+//! on that texture.
 //!
 //! Run with:  cargo run --example feedback_trail
 

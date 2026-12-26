@@ -48,7 +48,7 @@ pub(crate) enum Recipe {
     Named(String, Box<Recipe>),
 }
 
-/// No strokes: black, the resting state (Principle 2).
+/// No strokes: black, the resting state.
 impl Default for Recipe {
     fn default() -> Self {
         Recipe::Shapes(Vec::new())
@@ -172,7 +172,7 @@ pub(crate) enum Form {
 }
 
 /// One flattened shape-chain — a single gesture: a prototype, its placement,
-/// motion, and paint. [`Stroke::IDENTITY`] is the resting state (Principle 2):
+/// motion, and paint. [`Stroke::IDENTITY`] is the resting state:
 /// one white circle, centered, still. Every link fills in only what it touches.
 #[derive(Clone, Copy)]
 pub(crate) struct Stroke {

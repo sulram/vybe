@@ -32,7 +32,7 @@ impl Value {
     }
 }
 
-/// The address space of live values. Total (Principle 2): an address nobody
+/// The address space of live values. Total: an address nobody
 /// has written reads as `0` / no symbol — a sensor that never spoke is a
 /// sensor at rest.
 #[derive(Default, Debug)]
@@ -183,7 +183,7 @@ impl Binding for OnKey {
 }
 
 /// A key held is an input at 1, released at 0: the laptop's stand-in for a
-/// sensor, so a patch reads `/hands` on the desk exactly as it will on the wall.
+/// sensor, so a patch reads `/hands` on a desk exactly as it does in place.
 pub fn key_input(key: Key, address: &str) -> impl Binding + use<> {
     KeyInput {
         key,

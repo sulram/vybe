@@ -20,7 +20,7 @@ fn tune_registers_once_and_then_keeps_its_value() {
 
 #[test]
 fn tune_is_total_without_a_frontend() {
-    // Principle 3: with no panel attached, tune just returns the default.
+    // With no panel attached, tune just returns the default.
     for i in 0..3 {
         let name = format!("api_total_{i}");
         assert!(approx(tune(&name, 0.5, 0.0..=1.0), 0.5));
@@ -34,7 +34,7 @@ fn blend_defaults_to_over() {
 
 #[test]
 fn every_public_chain_kind_builds_without_panic() {
-    // Describing is total (Principles 2 & 3): each constructor and link is
+    // Describing is total: each constructor and link is
     // reachable and none of these panic. We stop just before the GPU terminal.
     let _feedback = circle(0.05)
         .soft(1.0)

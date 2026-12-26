@@ -1,8 +1,5 @@
-//! The second kata: a grid of dots that swell near the mouse.
-//!
-//! This is the sketch that pulls geometry, instancing, and input-as-signal
-//! into the core — the "many balls" + "reacts to the mouse" steps of the
-//! README progression, in one visual. All of wgpu stays hidden in `vybe`.
+//! A grid of dots that swell near the mouse: one circle, repeated by the GPU,
+//! with the pointer as the source of its growth.
 //!
 //! Run with:  cargo run --example dots
 

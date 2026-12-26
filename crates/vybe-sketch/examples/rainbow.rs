@@ -1,8 +1,5 @@
-//! Ten circles, ten hues, ten tempos — layers born as the simplest chord.
-//!
-//! The kata that pulled `layers()`: chains composed into one scene, drawn in
-//! order. Each voice is the same chain with three knobs turned — built in a
-//! plain Rust loop, because a chain is just data.
+//! Ten circles, ten hues, ten tempos: chains composed into one scene with
+//! `layers()`. They are built in a plain Rust loop, because a chain is data.
 //!
 //! Run with:  cargo run --example rainbow
 

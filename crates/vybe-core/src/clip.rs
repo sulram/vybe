@@ -33,7 +33,7 @@ pub enum Pace {
     Offline,
 }
 
-/// Something that plays. Every method is total (Principle 3): a clip that has
+/// Something that plays. Every method is total: a clip that has
 /// lost its file mid-show goes quiet and still, it does not panic.
 pub trait Clip {
     /// Plays from the start (and is no longer [`done`](Clip::done)).

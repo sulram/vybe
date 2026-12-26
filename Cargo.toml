@@ -1,5 +1,5 @@
-# One workspace, crates cut by DEPENDENCY, not by platform (DECISIONS
-# 2026-09-20): vybe-core stands on wgpu and bytemuck alone; the sugar
+# One workspace, its crates cut by dependency, so a program compiles only what
+# it uses: vybe-core stands on wgpu and bytemuck alone; the chains
 # (vybe-sketch), the interface (vybe-egui) and whatever drags in a heavier or
 # stranger dependency (a window, OSC, a CLI, a file format) is a crate on it.
 # The root package is the one name for them all: it holds no code.
@@ -27,7 +27,7 @@ readme = "README.md"
 keywords = ["creative-coding", "graphics", "wgpu", "webgpu", "generative-art"]
 categories = ["rendering", "visualization", "multimedia"]
 # Ship only what a consumer needs; dev docs, infra and the patches stay in the repo.
-exclude = [".github/", "crates/", "docs/", "editors/", "scripts/", "AGENTS.md", "CLAUDE.md", "rustfmt.toml"]
+exclude = [".github/", "crates/", "docs/", "editors/", "scripts/", "CONTRIBUTING.md", "rustfmt.toml"]
 
 [dependencies]
 vybe-core.workspace = true

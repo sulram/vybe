@@ -1,8 +1,5 @@
-//! Rainbow with memory: layers -> bridge -> feedback, one unbroken chain.
-//!
-//! The kata that pulled `Layers::render()`: the whole stack of chains becomes
-//! one texture signal and enters the loop. Geometry world, composition, and
-//! the Braid world — three ideas, one sentence.
+//! The circles of `rainbow` with a trail: `Layers::render()` turns the whole
+//! stack into one texture signal, which enters one feedback loop.
 //!
 //! Run with:  cargo run --example rainbow_trails
 

@@ -1,7 +1,7 @@
-# map-show.vy · one cube face — the patch from the 0.0.2 design brief, as
-# designed for the wall (video, a rust leaf, KMS). A parser fixture: it must always
-# parse. One change from the brief: its node `frames = frames …` is `trans`
-# here, because a node can't take a word of the language as its name.
+# map-show.vy · a whole piece for one projector: video, a rust leaf, a KMS
+# output. A parser fixture: it must always parse.
+#
+#
 
 hands  = osc /hands            debounce .08
 t      = ramp hands            up 3s  down 1.2s

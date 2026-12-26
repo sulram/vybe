@@ -1,18 +1,11 @@
-//! Blend modes, mixed *per layer* — and written the other way round: each world
-//! bound to a name first, then stacked. No one long chain; the structure is
-//! three worlds and a composition, one of them a point cloud.
+//! Blend modes mixed per layer. Each layer is bound to a name, then stacked,
+//! the first in front:
+//!   - `spark`: a crisp disc over everything, the default, hiding what it covers;
+//!   - `swarm`: a galaxy of sparks whose light adds onto what is behind;
+//!   - `field`: a deep-blue floor at the back.
 //!
-//! The stack is listed **top first** (item 0 is the frontmost):
-//!   - `spark` — a crisp disc laid *over* everything (the default), occluding
-//!     what it covers;
-//!   - `particles_swarm` — a galaxy of sparks whose light *adds* onto the floor;
-//!   - `field` — a deep-blue floor at the back.
-//!
-//! So: swarm `add`, spark and field on the default `over` — mixed modes in one
-//! stack, which the whole-stack `.blend()` (see `layers_aurora`) can't say. Only the
-//! layer that *differs* from the default spells a blend; the rest stay bare.
-//! Written with the `layers![..]` macro so a `Shape`, a `Particles`, and a
-//! `.blend(..)`ed layer can share one list despite being different types.
+//! Only the layer that differs from the default names a blend. A blend for the
+//! whole stack is `.blend()` on it (see `layers_aurora`).
 //!
 //! Run with:  cargo run --example layers_blend
 

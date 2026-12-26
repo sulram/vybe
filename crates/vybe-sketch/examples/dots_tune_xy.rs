@@ -1,10 +1,7 @@
-//! A lens over the grid: move its focus with sliders, not the mouse.
+//! A lens over the grid: move its focus with sliders in place of the mouse.
 //!
-//! The kata that pulled `grow`'s generalization. `grow` used to be wired to
-//! the mouse alone; now its epicenter is a position source — the same plug as
-//! `at()`. Here two tuned scalars compose that position (a vector is just
-//! scalars that travel together), so the swell is driven by hand, fully
-//! decoupled from the pointer. `burst < 1.0` turns the lens into a pinch.
+//! `grow` takes any position source, as `at()` does. Here two tuned numbers
+//! make that position. `burst < 1.0` turns the lens into a pinch.
 //!
 //! Run with:  cargo run --example dots_tune_xy
 //! (Drag x / y to move the focus; reach / burst shape it.)

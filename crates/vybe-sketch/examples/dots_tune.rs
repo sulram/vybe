@@ -1,7 +1,6 @@
-//! The dots kata with two knobs picked out — not every parameter, the ones
-//! this sketch cares about. `tune(..)` picks a value by name; `live(..)`
-//! keeps the sketch re-describable; the panel shows exactly those knobs and
-//! nothing else. (Examples always carry the panel; the lib never does.)
+//! The grid of `dots` with two knobs: `tune(..)` names a value and its range,
+//! `live(..)` describes the sketch again each frame, and the panel shows those
+//! two knobs and nothing else.
 //!
 //! Run with:  cargo run --example dots_tune
 

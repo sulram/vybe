@@ -1,4 +1,4 @@
-//! Kata pairs: the same picture written twice — as a Rust chain and as a `.vy`
+//! Pairs: the same picture written twice — as a Rust chain and as a `.vy`
 //! patch — must render the same pixels. This is the only thing that keeps the
 //! two front-ends from drifting apart.
 //!

@@ -29,7 +29,7 @@ use crate::sugar::{Blend, Hue, Swirl};
 /// A `frames` sequence without `fps` plays at this rate.
 const DEFAULT_FPS: f32 = 30.0;
 /// A wire nested deeper than this is a loop (`vybe check` names it); the
-/// player just stops following it (Principle 3: performing never panics).
+/// player just stops following it: playing never panics.
 const MAX_DEPTH: usize = 32;
 
 pub struct Player {

@@ -1,18 +1,18 @@
 //! # vybe-sketch
 //!
-//! The sugar of vybe: chains describe; the GPU executes. Two front-ends over
+//! Chains describe; the GPU executes. Two front-ends over
 //! one recipe — the Rust chain and the `.vy` patch — with their window and
-//! loop. Sketches live in `examples/`; the core they stand on is `vybe`.
+//! loop. Sketches live in `examples/`; the core they stand on is `vybe-core`.
 //!
 //! The map (one module per layer):
 //! - `sugar` — the chains the artist writes: `circle().wave().render()...`
 //! - `patch` — the `.vy` front-end: parse, check, play
-//! - `recipe` — the flattened chain (chain = AST), the Multi-Sugar seam
+//! - `recipe` — the flattened chain (chain = AST)
 //! - `gpu` — the keyed node list and the present pass, on the core's wgpu
 //! - `shell` — the winit window/input loop
 //!
 //! Key vocabulary:
-//! - **Signal** — the single currency (Principle 1); today, the texture world.
+//! - **Signal** — what flows along a chain: a texture on the GPU.
 //! - **Shape** — the geometry world; `.render()` is the bridge between the
 //!   two. The chain never breaks — it changes signal type at that point.
 //! - **Scene space** — the artist's coordinates: center `(0, 0)`, y-up, the

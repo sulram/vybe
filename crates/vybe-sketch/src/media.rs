@@ -1,6 +1,6 @@
-//! MEDIA — the core's only file format: PNG, in (`frames`) and out (headless
-//! render). This is IO, so unlike everything expressive it returns `Result`
-//! (Principle 3) — and its errors say what to do next.
+//! The only file format of this crate: PNG, in (`frames`) and out (headless
+//! render). This is IO, so unlike everything expressive it returns `Result`, and
+//! its errors say what to do next.
 
 use std::fs::File;
 use std::io::{BufReader, BufWriter};

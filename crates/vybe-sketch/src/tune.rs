@@ -30,7 +30,7 @@ pub(crate) struct Entry {
 }
 
 /// The current value of the named knob; the first time the name appears it is
-/// registered at `default`, with `range` as its reach. Total (Principle 3):
+/// registered at `default`, with `range` as its reach. Total:
 /// with no front-end attached it simply keeps returning `default`.
 pub fn tune(name: &str, default: f32, range: RangeInclusive<f32>) -> f32 {
     pick(name, default, *range.start(), *range.end(), None)

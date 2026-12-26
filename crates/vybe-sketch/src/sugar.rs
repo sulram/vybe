@@ -1,9 +1,8 @@
-//! THE SUGAR — the Rust dialect of the chain, the base API from which the
-//! TS/JS and Lua dialects will later derive (the Multi-Sugar pillar).
+//! The chains, in Rust.
 //!
 //! Everything here only *describes*: a chain assembles a [`Recipe`] and hands
 //! it to the core at a terminal link (`.show()`). Describing is total — it
-//! never fails, never panics (Principles 2 and 3). And because chains are
+//! never fails and never panics. And because chains are
 //! plain data, every writing style produces the same recipe: fluent chaining,
 //! line-by-line rebinding, loops that build layers — different spellings of
 //! one AST.
@@ -13,10 +12,10 @@ use crate::shell::{self, Show};
 use crate::stage::Stage;
 
 // ---------------------------------------------------------------------------
-// The texture world (the Braid/Hydra lineage)
+// The texture world (as in Hydra)
 // ---------------------------------------------------------------------------
 
-/// Births an empty [`Signal`]. Empty *is* the identity (Principle 2): with no
+/// Births an empty [`Signal`]. Empty is the identity: with no
 /// links and no source it shows black — it never explodes.
 pub fn signal() -> Signal {
     Signal::default()
@@ -66,7 +65,7 @@ impl From<Particles> for Signal {
 /// The feedback knobs — all **per second**, so the loop looks the same on any
 /// monitor (the engine applies them by `dt` each frame). Everything has a
 /// `Default` → the artist only touches what they want, and "unspecified" is
-/// never an absent state, it's the default (Principle 2).
+/// never an absent state, it's the default.
 #[derive(Clone, Copy)]
 pub struct Swirl {
     /// Fraction of the trail that survives per second (the memory). `[0,1]`.
@@ -223,7 +222,7 @@ impl Shape {
     }
 
     /// The bridge-link: the geometry becomes a texture [`Signal`] and flows
-    /// into the Braid world. The chain never breaks — it changes signal type
+    /// into the texture side of the chain. The chain never breaks — it changes signal type
     /// at exactly this point.
     pub fn render(self) -> Signal {
         Signal {
@@ -393,7 +392,7 @@ impl Layers {
     }
 
     /// The bridge-link: the whole stack becomes one texture [`Signal`] and flows
-    /// into the Braid world — so `layers(..).render().feedback(..)` runs *one*
+    /// into the texture side of the chain — so `layers(..).render().feedback(..)` runs *one*
     /// loop over the picture the stack makes, blends and all. To smear one
     /// layer and leave the rest, hang the feedback on that layer instead.
     pub fn render(self) -> Signal {
@@ -455,7 +454,7 @@ impl Particles {
     }
 
     /// The bridge-link: the cloud becomes a texture [`Signal`] and flows into
-    /// the Braid world — `particles(..).render().feedback(..)` leaves trails.
+    /// the texture side of the chain — `particles(..).render().feedback(..)` leaves trails.
     pub fn render(self) -> Signal {
         Signal {
             source: self.flatten(),
@@ -740,8 +739,8 @@ impl From<f32> for Hue {
 }
 
 /// The proximity-growth knobs. Distances are in scene units — fractions of
-/// the shorter screen edge. Everything has a `Default` (Principle 2), and
-/// every value is valid (Principle 3): `scale < 1.0` shrinks instead.
+/// the shorter screen edge. Everything has a `Default`, and
+/// every value is valid: `scale < 1.0` shrinks instead.
 #[derive(Clone, Copy)]
 pub struct Falloff {
     /// Inside this distance from the source, the effect is full.

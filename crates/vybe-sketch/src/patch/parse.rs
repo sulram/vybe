@@ -901,7 +901,7 @@ mod tests {
     }
 
     #[test]
-    fn the_brief_s_cube_face_parses_whole() {
+    fn a_whole_piece_parses() {
         let patch = ok(include_str!("../../tests/fixtures/map-show.vy"));
         assert_eq!(patch.nodes.len(), 14);
         assert_eq!(patch.scenes.len(), 3);
