@@ -1390,6 +1390,7 @@ fn main() -> Result<(), String> {
         [] => {
             let mut gallery = Gallery::new();
             vybe_egui::window::run("vybe-egui gallery", SIZE, move |ui| gallery.ui(ui))
+                .map_err(|e| e.to_string())
         }
         ["--png", folder] => pictures(folder.as_ref()),
         _ => Err("usage: gallery [--png <folder>]".to_string()),

@@ -24,7 +24,7 @@ The set under one name brings it too: `vybe`, with the feature `egui`, has this 
 ```rust,no_run
 use vybe_egui::{egui, icon, row, theme, widget, window};
 
-fn main() -> Result<(), String> {
+fn main() -> Result<(), window::Error> {
     let mut strips = 16;
     let mut soft = 0.5;
     window::run("Strips", [420.0, 240.0], move |ui| {
@@ -92,7 +92,7 @@ An icon of Lucide that `icon` does not name yet: a click on it in the gallery co
 
 ## A program with its own loop
 
-`window::run` is for a program that is its interface and nothing else. One that draws a picture under its panels keeps its loop and uses `Panel`:
+`window::run` is for a program that is its interface and nothing else. One that draws a picture under its panels opens its window with [`vybe-window`](https://crates.io/crates/vybe-window), or by itself, and uses `Panel`:
 
 - `Panel::new(device, format, window)` once.
 - `Panel::event(window, event)` for each event; true when egui took it.
