@@ -3,8 +3,8 @@
 use egui::text::{LayoutJob, TextWrapping};
 use egui::{
     Align2, Button, Color32, CornerRadius, FontId, KeyboardShortcut, Rect, Response, ScrollArea,
-    Sense, Shape, Stroke, StrokeKind, TextEdit, TextStyle, Ui, UiBuilder, Widget, WidgetInfo,
-    WidgetText, WidgetType, pos2, vec2,
+    Sense, Shape, Stroke, StrokeKind, TextEdit, TextStyle, TextWrapMode, Ui, UiBuilder, Widget,
+    WidgetInfo, WidgetText, WidgetType, pos2, vec2,
 };
 
 use crate::{icon, theme};
@@ -122,13 +122,19 @@ impl Choice {
 
 impl Widget for Choice {
     fn ui(self, ui: &mut Ui) -> Response {
-        ui.scope(|ui| {
-            if !self.on {
-                ui.visuals_mut().widgets.inactive.bg_stroke.color = Color32::TRANSPARENT;
-            }
-            ui.add(Button::new(self.word).selected(self.on).sense(self.sense))
-        })
-        .inner
+        let mut button = Button::new(self.word).selected(self.on).sense(self.sense);
+        // In a line that wraps, a word with no room goes to the next line
+        // whole. A scope would keep it in what is left of this one.
+        if ui.layout().is_horizontal() && ui.layout().main_wrap() {
+            button = button.wrap_mode(TextWrapMode::Extend);
+        }
+        let edge = ui.visuals().widgets.inactive.bg_stroke.color;
+        if !self.on {
+            ui.visuals_mut().widgets.inactive.bg_stroke.color = Color32::TRANSPARENT;
+        }
+        let response = ui.add(button);
+        ui.visuals_mut().widgets.inactive.bg_stroke.color = edge;
+        response
     }
 }
 
@@ -616,5 +622,25 @@ mod tests {
                 .response
         });
         assert_eq!(list.y, 28.0);
+    }
+
+    #[test]
+    fn a_choice_with_no_room_goes_whole_to_the_next_line() {
+        let ctx = egui::Context::default();
+        theme::apply(&ctx);
+        let mut words = Vec::new();
+        for _ in 0..2 {
+            let _ = ctx.run_ui(Default::default(), |ui| {
+                ui.set_max_width(200.0);
+                ui.horizontal_wrapped(|ui| {
+                    words = ["Generative", "Yin Yang", "Drawing"]
+                        .map(|word| choice(ui, false, word).rect)
+                        .to_vec();
+                });
+            });
+        }
+        assert!(words[2].top() > words[1].top(), "{words:?}");
+        assert_eq!(words[2].height(), words[0].height());
+        assert_eq!(words[2].left(), words[0].left());
     }
 }

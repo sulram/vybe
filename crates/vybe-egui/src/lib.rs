@@ -9,7 +9,7 @@
 //!   of its own `egui::Context`.
 //! - [`Panel`] is the whole of it: the context, the renderer, and (with the
 //!   feature `winit`, on by default) the translation of a window's events.
-//! - `theme`, `icon`, `widget`, `row`, `section`, `tree` and `toast` (with the
+//! - `theme`, `icon`, `widget`, `row`, `section`, `tree`, `keys` and `toast` (with the
 //!   feature `theme`, on by default) are the Tekne DS look, its icons, the
 //!   controls egui has no equivalent of, the rows of a panel that fit its
 //!   width, the sections of a panel that open and close, a tree that opens,
@@ -30,6 +30,8 @@ pub use egui;
 pub mod floating;
 #[cfg(feature = "theme")]
 pub mod icon;
+#[cfg(feature = "theme")]
+pub mod keys;
 #[cfg(feature = "theme")]
 pub mod row;
 #[cfg(feature = "theme")]

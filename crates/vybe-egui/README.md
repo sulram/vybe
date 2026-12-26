@@ -62,6 +62,7 @@ What is not in this table is egui's own, and wears the theme with no setup: `ui.
 | A slider | `theme::slider` | Controls |
 | What the pointer over a control reads | `widget::Hint`: the name, the keys, what it does | Controls |
 | A key of the keyboard, drawn | `widget::keycap` | Controls |
+| Every key and what the mouse does, in one sheet | `keys::help`; `keys::sheet` draws it in place | Keys |
 | On or off, with an icon and a word for each | `widget::Switch` | Switches |
 | A label and its fields | `row::row`; `row::value` lines one field up at the right edge, `theme::VALUE` wide as a slider's box | Widths |
 | Several numbers that share a line | `row::cells` | Widths |
@@ -70,6 +71,7 @@ What is not in this table is egui's own, and wears the theme with no setup: `ui.
 | Rows inside rows, renamed and dragged | `tree::Tree` | Tree |
 | A note over the window | `toast::show` | Toasts |
 | A panel over the picture, moved and folded | `floating::floating`, in place of `egui::Window` | Windows, inside this one |
+| A window to read and close, such as About | `floating::dialog` | Keys |
 | A second window of the system | egui's `ctx.show_viewport_deferred`, inside `window::run` | Windows |
 | A colour | the constants of `theme`, such as `theme::TEXT_MUTED` | Colours |
 | An icon | the constants of `icon`; each is a character, so it goes in any label | Icons |
@@ -82,6 +84,7 @@ An icon of Lucide that `icon` does not name yet: a click on it in the gallery co
 - **A field has the background of its panel**, and is dark only while it is typed in or open.
 - **An icon button is a square** as tall as the fields and lists beside it.
 - **Every hint has one form**, the one `Hint` gives. A shortcut is written there, not in the label.
+- **The keys of a program are in one sheet**, by what a person wants to do: the name says the thing ("Orbit"), the caps say how, and the foot says the rest. A row of keys at the bottom of a panel is a sheet waiting to be made. Each key in it is also in the `Hint` of its control, if it has one.
 - **A panel fits its width.** `row` puts the label beside the fields, or over them under `row::BESIDE` points.
 - **A colour comes from `theme`**, so its contrast is the one the tests hold: 4.5 for text, 3 for the edge of a control.
 
