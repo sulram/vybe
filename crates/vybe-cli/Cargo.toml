@@ -1,6 +1,6 @@
 [package]
 name = "vybe-cli"
-version = "0.0.3"
+version = "0.0.4"
 edition = "2024"
 rust-version = "1.92"
 description = "The `vybe` command: preview, render, check a .vy patch — the verification loop an author (human or model) closes alone."

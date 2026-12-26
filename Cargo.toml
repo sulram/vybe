@@ -8,15 +8,15 @@ members = ["crates/*"]
 
 # The crates of the set, by path here and by version on crates.io.
 [workspace.dependencies]
-vybe-core = { path = "crates/vybe-core", version = "0.0.3" }
-vybe-sketch = { path = "crates/vybe-sketch", version = "0.0.3" }
-vybe-egui = { path = "crates/vybe-egui", version = "0.0.3" }
-vybe-video = { path = "crates/vybe-video", version = "0.0.3" }
-vybe-io = { path = "crates/vybe-io", version = "0.0.3" }
+vybe-core = { path = "crates/vybe-core", version = "0.0.4" }
+vybe-sketch = { path = "crates/vybe-sketch", version = "0.0.4" }
+vybe-egui = { path = "crates/vybe-egui", version = "0.0.4" }
+vybe-video = { path = "crates/vybe-video", version = "0.0.4" }
+vybe-io = { path = "crates/vybe-io", version = "0.0.4" }
 
 [package]
 name = "vybe"
-version = "0.0.3"
+version = "0.0.4"
 edition = "2024"
 rust-version = "1.92"
 description = "The vybe creative-coding set on Rust + wgpu (WebGPU), under one name: the core, and by feature the sketch language, the egui interface, video and OSC."
