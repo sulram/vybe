@@ -25,3 +25,8 @@ pub mod warp;
 
 pub use bytemuck;
 pub use wgpu;
+
+/// The README's programs, compiled as tests.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

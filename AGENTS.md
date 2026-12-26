@@ -38,12 +38,12 @@ settled decisions in [DECISIONS.md](docs/DECISIONS.md); what we intend to build 
   transitions, one output. Rust sugar and `.vy` are two front-ends over the
   same core. Why: DECISIONS.md 2026-09-20.
 
-## We are in 0.0.2 — "the patch runs on a laptop"
+## Where we are — "the patch runs on a laptop"
 
 - The pulling kata is an installation: a projected cube (four faces,
-  a Raspberry Pi 5 per face, sensor-driven scenes). 0.0.3 puts it on the wall.
+  a Raspberry Pi 5 per face, sensor-driven scenes). Next: on the wall.
 - Run a sketch: `cargo run -p vybe-sketch --example <dots|feedback|feedback_trail|rainbow|rainbow_trails|osc>`
-- Point cloud: `cargo run -p vybe-sketch --example <particles|particles_galaxy|particles_swarm|particles_rain>`
+- Point cloud: `cargo run -p vybe-sketch --example <particles|particles_galaxy|particles_swarm|particles_rain|particles_river>`
 - Picked knobs, live: `cargo run -p vybe-sketch --example <dots_tune|dots_tune_xy>` (examples always
   carry the panel via the self dev-dependency; the lib never does)
 - Run a patch: `cargo run -p vybe-cli -- run examples/patches/<name>/<name>.vy`
@@ -119,7 +119,7 @@ settled decisions in [DECISIONS.md](docs/DECISIONS.md); what we intend to build 
   (`--key space=/hands`) and fallbacks (`out kms` → window), never grammar.
 - Every diagnostic carries its next step (`did you mean`, the `ffmpeg` line).
 
-### Do NOT add (0.0.2 discipline)
+### Do NOT add (the discipline of this stage)
 
 - Interpreter/scripting (Lua, TS), WASM, node/graph UI, `async` behaviour
   scripts, a `scenes().edge()` DSL, ternaries in the grammar, mesh warp, HAP.
@@ -147,8 +147,8 @@ settled decisions in [DECISIONS.md](docs/DECISIONS.md); what we intend to build 
 - **Signal is the single currency.** Before a new type: "isn't this just a Signal?"
 - **Everything composes and feedbacks.** Every signal type — geometry, texture,
   point cloud, and whatever comes next — must be stackable in `layers()` *and*
-  able to source a `.feedback()` loop. A type that can do only one (today: the
-  point cloud does neither) is a stated debt to close, not a category apart.
+  able to source a `.feedback()` loop. A type that can do only one is a stated
+  debt to close, not a category apart.
   Why: DECISIONS.md 2026-07-08.
 - **Nodes are total via `Default`.** No `Option<Signal>` inputs; describing a
   chain never panics.

@@ -219,3 +219,8 @@ mod tests {
         assert!(Osc::open().unwrap().recv().is_none());
     }
 }
+
+/// The README's programs, compiled as tests.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

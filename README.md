@@ -2,6 +2,30 @@
 
 ## Creative Coding Engine
 
+![A river of blue, violet and pink light, flowing around two dark stones](https://raw.githubusercontent.com/sulram/vybe/main/docs/images/river.jpg)
+
+Three clouds of particles, two stones, one loop that remembers
+([`particles_river`](https://github.com/sulram/vybe/blob/main/crates/vybe-sketch/examples/particles_river.rs)):
+
+```rust
+use vybe::sketch::*;
+
+fn main() {
+    let river = [(195.0, 0.6), (265.0, 0.5), (335.0, 0.4)].map(|(hue, wind)| {
+        particles(3_000)
+            .gravity(wind, 0.0)
+            .repel((-0.35, 0.06), 0.7)
+            .repel((0.35, -0.08), 0.6)
+            .hue(hue)
+    });
+    layers(river)
+        .blend(Blend::Add)
+        .render()
+        .feedback(Swirl { decay: 0.12, angle: 0.0, scale: 1.0 })
+        .show();
+}
+```
+
 > A Hydra with the soul of Braid, a base of Rust, and many tongues —
 > but one that starts, as they all did, with a single shader on screen.
 
@@ -123,7 +147,10 @@ layers![
 .show();
 ```
 
-**Knobs you turn live** — name a value, get a slider (the feature `tweak`):
+**Knobs you turn live.** Give a value a name and a range with `tune`, inside
+`live`, and the feature `tweak` puts a slider for it over the running sketch:
+
+![A panel with four sliders over a grid of dots that swells in the middle](https://raw.githubusercontent.com/sulram/vybe/main/docs/images/tune.png)
 
 ```rust
 live(|| {
@@ -173,43 +200,9 @@ so a patch moves from the desk to
 another machine unchanged. The full piece: `examples/patches/map-show/` (run its
 `make-media.sh` once — vybe renders its own media).
 
-## How it's built
-
-**Core/sketch separation (the Processing model).** The engine is a lib —
-"don't touch it". You create only in **sketches**
-(`crates/vybe-sketch/examples/*.rs`). The boundary is crate/module, not language —
-which is what lets TS and Lua drive the same engine later, without a rewrite.
-
-**Scene space** everywhere the artist looks: center `(0, 0)`, y-up, the shorter
-edge spans `-0.5..+0.5`, square on any aspect. Pixels only at the boundary.
-
-**One name for the set.** `vybe`, the root package, holds no code: it gathers
-the crates in `crates/`, which stand on `vybe-core` and never on `vybe`.
-
-The **core** (`vybe-core`, in `crates/`) is what any renderer on wgpu
-needs before it draws: `device` (bring-up) · `bind` (texture, sampler and uniform
-groups) · `pass` (clear-and-draw, the bufferless pipeline) · `target` (textures
-to render into, the headless frame) · `warp` (four corners, as a homography) ·
-`clip` (what a moving picture is). It depends on wgpu and bytemuck, opens no
-window and owns no loop.
-
-The **sugar** (`vybe-sketch`, a standard addon in `crates/`) stands on it, one
-module per layer — `sugar` (the chains) · `patch` (the `.vy`
-front-end: parse, check, play) · `objects` (gates, ramps, the scene fader) ·
-`recipe` (what gets drawn) · `tune` (named knobs) · `input` (the one seam
-integrations enter through) · `stage` (clock, keystone, headless) · `gpu` (the
-node list, hidden) · `shell` (window) · `tweak` (the optional egui panel).
-
-The **interface** (`vybe-egui`) is egui on the core, with a look, controls and
-windows of its own ([README](crates/vybe-egui/README.md)).
-
-Around them, a workspace of crates **cut by dependency, not by platform**:
-`vybe-cli` (the `vybe` command) · `vybe-video` (video with sound, through
-GStreamer) · `vybe-io` (OSC, and a calibration on disk).
-
 ## Where it's going
 
-**0.0.2 — the patch runs on a laptop** (here, mostly). **0.0.3 — the patch runs
+**Now — the patch runs on a laptop** (here, mostly). **Next — the patch runs
 on the wall**: a KMS/DRM output with no desktop, hardware video, audio, and four
 Raspberry Pi 5s around a cube. Multi-Sugar happened sooner than planned, and as a
 text format rather than a language binding: the `.vy` *is* the second dialect.
@@ -217,8 +210,8 @@ TS/JS, Lua and WASM remain on the horizon — consciously deferred.
 
 The full picture — lineage, principles, and the road — is in
 [VISION](docs/VISION.md). The *why* behind each decision lives in
-[DECISIONS](docs/DECISIONS.md); what's next in [ROADMAP](docs/ROADMAP.md); the
-vocabulary in [GLOSSARY](docs/GLOSSARY.md); the contributor rules in
+[DECISIONS](docs/DECISIONS.md); what's next in [ROADMAP](docs/ROADMAP.md); how
+the crates are cut in [ARCHITECTURE](docs/ARCHITECTURE.md); the vocabulary in [GLOSSARY](docs/GLOSSARY.md); the contributor rules in
 [AGENTS.md](AGENTS.md).
 
 ## Licence

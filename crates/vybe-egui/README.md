@@ -2,7 +2,9 @@
 
 egui on the [vybe](https://github.com/sulram/vybe) core, with the look of the Tekne design system: the renderer, the theme, the controls egui has no equivalent of, and a window to put them in.
 
-See everything live, one page for each kind of control:
+![The showcase of the gallery: a bar, a tree, cards of sliders and a toast around a river that flows past two stones](https://raw.githubusercontent.com/sulram/vybe/main/docs/images/gallery.png)
+
+See everything live: this page, where every control works and the stones are dragged, and then one page for each kind of control:
 
 ```sh
 cargo run -p vybe-egui --example gallery

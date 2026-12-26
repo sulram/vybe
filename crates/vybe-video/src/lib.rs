@@ -343,3 +343,8 @@ fn picture(sample: &gst::Sample) -> Option<(f32, Frame)> {
         },
     ))
 }
+
+/// The README's programs, compiled as tests.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

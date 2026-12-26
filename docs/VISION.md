@@ -49,7 +49,7 @@ kata is horizon, not scope, and the katas pace it.
 │  the remote (OSC)    · LLM / natural language              │
 ├─ CORE ─────────────────────────────────────────────────────┤
 │  Rust + wgpu — Signal, Recipe, Player, GPU                 │
-│  runs: window · headless · KMS (0.0.3) · WASM (later)      │
+│  runs: window · headless · KMS (next)  · WASM (later)      │
 ├─ THE DEVICE ───────────────────────────────────────────────┤
 │  vybe-host — supervisor: registry, power-on default, API   │
 └────────────────────────────────────────────────────────────┘
@@ -273,7 +273,7 @@ The order and the katas live in [ROADMAP.md](ROADMAP.md). The shape of it:
 - **0.0.2 finishes first.** The "Pick up here" list outranks every territory
   above; each plan still waits for the work that pulls it.
 - **The device rehearses on the desk.** The face/remote split already runs as
-  two windows on one Mac; 0.0.3 puts it on the wall; the host grows around
+  two windows on one Mac; the next stage puts it on the wall; the host grows around
   the player that exists.
 - **The language grows by most-said sentences.** Timers + expressions in
   conditions lead — the cube's sensor-driven scenes pull them anyway.

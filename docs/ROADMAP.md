@@ -133,7 +133,7 @@ executable: `cargo build --release --example feedback` →
 `target/release/examples/feedback` (12 MB, OS frameworks only); one binary per
 OS/architecture, so for the Pi build there or use `cross`.
 
-## Next — 0.0.3: "the patch runs on the wall"
+## Next — "the patch runs on the wall"
 
 - [ ] `vybe-stage-drm`: KMS/GBM shell, no window (`out kms` stops falling back).
       Spike wgpu-on-KMS in `examples/` first — the brief's risk #1.
@@ -174,7 +174,7 @@ Consciously deferred: TS/Lua dialects (the Tier-2 decision picks one), WASM
 VideoCore — do not revisit). The node-graph UI graduated from deferred to a
 plan: **vybe-flow**, below.
 
-## Then — the device: `vybe-host` (after 0.0.3 proves the wall)
+## Then — the device: `vybe-host` (after the wall is proven)
 
 vybe as an appliance (VISION, "The device"): the host is a supervisor, a
 project is a folder, the default is a pointer, three tiers of work, and the
@@ -370,10 +370,10 @@ Each waits for the kata that pulls it (Golden Rule #2).
   - [x] Live-tune a particle layer — closed for free by the keyed node list
         (0.0.2): a re-described composite keeps every node whose key and kind
         survive, so the cloud keeps its positions.
-  - [ ] Particles into `.feedback()` — the cloud rendered to a signal texture
-        that can source a feedback loop (trails of a swarm).
-- [ ] Particle colour: a hue/tint knob on `particles(..)` (points render white
-      today) — needed the moment two clouds share a frame and must read apart.
+  - [x] Particles into `.feedback()` — `particles(..).render()`, and a stack
+        with a cloud in it, source a loop (pulled by `particles_river`).
+- [x] Particle colour: `particles(..).hue(..)`, the same knob as a shape's; an
+      unpainted cloud is white (pulled by `particles_river`).
 - [x] SDF shape library, first step: `rect` (and `line`, a rect laid along two
       points) selected by index inside `shape.wgsl`; outlines via `stroke`.
       Pulled by the calibration grid. `star`, `arc`, `polygon` wait their turn.
