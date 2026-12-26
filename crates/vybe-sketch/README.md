@@ -1,6 +1,6 @@
 # vybe-sketch
 
-Creative coding in a few lines: chains of shapes, feedback, layers and particles, and the `.vy` patch language.
+Creative coding in a few lines: chains of shapes, feedback, layers and particles in Rust, and `.vy`, a small language for a piece with scenes and sensors.
 
 ![A river of blue, violet and pink light, flowing around two dark stones](https://raw.githubusercontent.com/sulram/vybe/main/docs/images/river.jpg)
 
@@ -51,25 +51,45 @@ With the feature `tweak`, each one is a slider over the sketch, and an arrow tak
 
 ## A patch
 
-The same picture as plain text, one line per node:
+A sketch in Rust is one picture. A patch is a whole piece in a text file: the pictures, the scenes they make, and what moves from one scene to the next. This one waits as a quiet grid, and bursts while the space bar is held:
 
 ```text
-comet = circle .05 soft 1  hue 190 drift 25  wave .3 .16hz .21hz
-      | feedback decay .16 angle .9 scale .74
+held  = osc /key/space  debounce .05       # a sensor, or here the space bar
+
+calm  = circle .25 grid 12 12  gray .4
+storm = circle .07 soft 1  hue 330 drift 60  wave .32 .4hz .55hz
+      | feedback decay .25 angle 1.4 scale .8
+
+waiting : calm
+burst   : storm
+
+waiting -> burst     held rise           fade .6s
+burst   -> waiting   held off            fade 1.5s
 ```
 
-From Rust, it plays in the same window:
+One line per node, wires by name. An input is an OSC address, and the keys and the mouse arrive as addresses too, so a sensor takes the place of the space bar with no change to the picture.
+
+The `vybe` command, in [the repository](https://github.com/sulram/vybe), works on the file:
+
+| Command | What |
+|---|---|
+| `vybe run touch.vy` | plays it in a window, and follows the file as you save |
+| `vybe check touch.vy` | finds the mistakes, and says how to fix each one |
+| `vybe render touch.vy --at 0s,2s --osc "/key/space 1 @1s" --out frames/` | writes PNGs, with the inputs you script |
+| `vybe api` | prints the whole vocabulary |
+
+[More patches](https://github.com/sulram/vybe/tree/main/crates/vybe-sketch/examples/patches), from the smallest to a projection, and [the colours of `.vy` in VS Code](https://github.com/sulram/vybe/tree/main/editors/vscode).
+
+A program in Rust plays it too:
 
 ```rust,no_run
 use std::path::Path;
 use vybe_sketch::patch::{self, Player};
 
-let text = std::fs::read_to_string("comet.vy").unwrap();
+let text = std::fs::read_to_string("touch.vy").unwrap();
 let patch = patch::parse(&text).unwrap();
 Player::new(patch, Path::new(".")).stage().show();
 ```
-
-The `vybe` command of [the repository](https://github.com/sulram/vybe) checks a patch, plays it and follows the file as you save.
 
 ## A picture with no window
 
