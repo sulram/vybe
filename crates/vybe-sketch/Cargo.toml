@@ -14,6 +14,7 @@ exclude = ["examples/patches/*/media/*/", "examples/patches/**/config/"]
 
 [dependencies]
 vybe-core.workspace = true  # the core; wgpu comes through it
+vybe-window.workspace = true # the window and its loop
 winit = "0.30"
 pollster = "0.4"       # blocks on wgpu's async without pulling a whole runtime
 bytemuck = { version = "1", features = ["derive"] } # structs -> bytes for the GPU

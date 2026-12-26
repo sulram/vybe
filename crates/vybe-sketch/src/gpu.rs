@@ -1445,9 +1445,6 @@ pub(crate) struct OverlayFrame<'a> {
 // ---------------------------------------------------------------------------
 
 pub(crate) struct State {
-    pub(crate) window: Arc<Window>,
-    surface: wgpu::Surface<'static>,
-    config: wgpu::SurfaceConfiguration,
     engine: Engine,
     presenter: Presenter,
     overlay: Option<Box<dyn Overlay>>,
@@ -1465,51 +1462,26 @@ pub(crate) struct State {
 impl State {
     /// `picture`: render at this size whatever the window's (see
     /// [`Show::picture`](crate::shell::Show)); `None` renders at the window's.
-    pub(crate) async fn new(
-        window: Arc<Window>,
+    pub(crate) fn new(
+        cx: &vybe_window::Context,
         recipe: Recipe,
         picture: Option<[u32; 2]>,
         output: [f32; 2],
     ) -> Self {
-        let size = window.inner_size();
-        let (width, height) = (size.width.max(1), size.height.max(1));
-
-        let instance = wgpu::Instance::default();
-        let surface = instance.create_surface(window.clone()).unwrap();
-        let (adapter, device, queue) = vybe_core::device::request(&instance, Some(&surface)).await;
-
-        // Configure the window's swapchain.
-        let caps = surface.get_capabilities(&adapter);
-        let format = caps
-            .formats
-            .iter()
-            .copied()
-            .find(|f| f.is_srgb())
-            .unwrap_or(caps.formats[0]);
-        let config = wgpu::SurfaceConfiguration {
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-            format,
-            color_space: wgpu::SurfaceColorSpace::default(),
-            width,
-            height,
-            present_mode: wgpu::PresentMode::Fifo, // vsync
-            alpha_mode: caps.alpha_modes[0],
-            view_formats: vec![],
-            desired_maximum_frame_latency: 2,
-        };
-        surface.configure(&device, &config);
-
+        let [width, height] = cx.size();
         let [picture_w, picture_h] = picture.unwrap_or([width, height]);
-        let mut engine = Engine::new(device, queue, picture_w.max(1), picture_h.max(1));
+        let mut engine = Engine::new(
+            cx.device().clone(),
+            cx.queue().clone(),
+            picture_w.max(1),
+            picture_h.max(1),
+        );
         engine.set_recipe(recipe);
-        let presenter = Presenter::new(&engine, format, false);
+        let presenter = Presenter::new(&engine, cx.format(), false);
 
         Self {
             fixed_picture: picture.is_some(),
             output_aspect: output[0] / output[1].max(1.0),
-            window,
-            surface,
-            config,
             engine,
             presenter,
             overlay: None,
@@ -1522,21 +1494,14 @@ impl State {
         self.overlay = Some(overlay);
     }
 
-    #[cfg_attr(not(feature = "tweak"), allow(dead_code))]
-    pub(crate) fn device(&self) -> &wgpu::Device {
-        &self.engine.device
-    }
-
-    #[cfg_attr(not(feature = "tweak"), allow(dead_code))]
-    pub(crate) fn surface_format(&self) -> wgpu::TextureFormat {
-        self.config.format
-    }
-
     /// Routes a window event to the overlay first. Returns true when consumed.
-    pub(crate) fn overlay_event(&mut self, event: &winit::event::WindowEvent) -> bool {
-        let window = self.window.clone();
+    pub(crate) fn overlay_event(
+        &mut self,
+        window: &Window,
+        event: &winit::event::WindowEvent,
+    ) -> bool {
         match &mut self.overlay {
-            Some(overlay) => overlay.event(&window, event),
+            Some(overlay) => overlay.event(window, event),
             None => false,
         }
     }
@@ -1549,15 +1514,10 @@ impl State {
         self.presenter.warp = warp;
     }
 
-    pub(crate) fn resize(&mut self, size: winit::dpi::PhysicalSize<u32>) {
-        if size.width == 0 || size.height == 0 {
-            return;
-        }
-        self.config.width = size.width;
-        self.config.height = size.height;
-        self.surface.configure(&self.engine.device, &self.config);
+    /// The window has a new size, in pixels.
+    pub(crate) fn resize(&mut self, [width, height]: [u32; 2]) {
         if !self.fixed_picture {
-            self.engine.resize(size.width, size.height);
+            self.engine.resize(width, height);
         }
     }
 
@@ -1581,51 +1541,30 @@ impl State {
         self.engine.mouse = [1e9, 1e9];
     }
 
-    pub(crate) fn render(&mut self, time: f32, dt: f32) {
-        use wgpu::CurrentSurfaceTexture::*;
-        let frame = match self.surface.get_current_texture() {
-            Success(f) | Suboptimal(f) => f,
-            // Swapchain out of date (e.g. during resize) or unavailable — skip the frame.
-            Outdated | Lost => {
-                self.surface.configure(&self.engine.device, &self.config);
-                return;
-            }
-            Timeout | Occluded | Validation => return,
-        };
-        let screen = frame
-            .texture
-            .create_view(&wgpu::TextureViewDescriptor::default());
-        let mut encoder =
-            self.engine
-                .device
-                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                    label: Some("frame"),
-                });
-
-        self.engine.render(&mut encoder, time, dt);
-        let (w, h) = (self.config.width as f32, self.config.height as f32);
+    /// Draws into a frame of the window, which is shown when it is handed back.
+    pub(crate) fn render(&mut self, frame: &mut vybe_window::Frame<'_>, time: f32, dt: f32) {
+        let (encoder, screen) = (&mut frame.encoder, &frame.view);
+        self.engine.render(encoder, time, dt);
+        let [w, h] = frame.size.map(|side| side as f32);
         let viewport = self.fixed_picture.then(|| {
             let width = w.min(h * self.output_aspect);
             let height = width / self.output_aspect;
             [(w - width) * 0.5, (h - height) * 0.5, width, height]
         });
         self.presenter
-            .present(&self.engine, &mut encoder, &screen, viewport);
+            .present(&self.engine, encoder, screen, viewport);
 
         // The overlay (if any) draws last, over the finished frame.
         if let Some(overlay) = &mut self.overlay {
             overlay.frame(OverlayFrame {
                 device: &self.engine.device,
                 queue: &self.engine.queue,
-                encoder: &mut encoder,
-                view: &screen,
-                size_px: [self.config.width, self.config.height],
-                window: &self.window,
+                encoder,
+                view: screen,
+                size_px: frame.size,
+                window: frame.cx.window(),
             });
         }
-
-        self.engine.queue.submit(Some(encoder.finish()));
-        self.engine.queue.present(frame);
     }
 }
 
