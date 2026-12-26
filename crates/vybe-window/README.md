@@ -1,0 +1,74 @@
+# vybe-window
+
+A window to draw in with the GPU, on [`vybe-core`](https://crates.io/crates/vybe-core) and winit. It draws nothing and knows no interface: what is in the window is its caller's.
+
+```rust,no_run
+use vybe_window::{App, Error, Frame, Next, Setup, wgpu};
+
+struct Blue;
+
+impl App for Blue {
+    fn frame(&mut self, frame: &mut Frame<'_>) -> Next {
+        drop(vybe_core::pass::begin(&mut frame.encoder, &frame.view, "blue", wgpu::Color::BLUE));
+        Next::Wait
+    }
+}
+
+fn main() -> Result<(), Error> {
+    Setup::new("Blue").size(800.0, 600.0).run(|_| Ok(Blue))
+}
+```
+
+## The loop
+
+`Setup` opens one window, and `run` makes the program once there is a device: it never holds an `Option` of one.
+
+| Of `App` | Is called |
+|---|---|
+| `frame` | to draw. What it records is submitted and shown when it returns, and it says when it needs another |
+| `event` | for everything winit says of the window. A frame follows |
+| `message` | for what comes from another thread or the system's menu, by the proxy of `run_with` |
+| `turn` | at every turn of the loop, hidden or not, and at least as often as `Setup::every` says |
+
+- **`Next` is the cost of the window.** `Now` draws with the screen, `After` when a time has gone, `Wait` when something happens. A still window in sight takes no processor.
+- **A window with no picture to show draws nothing.** `frame` is not called while it is minimised, or on macOS out of sight, and it is tried again four times a second, for the systems that do not say when it is back. Elsewhere a window behind another goes on. A show that goes on unseen, for its sound or a remote, does so in `turn` while `Context::is_hidden`, as often as `Setup::every` says.
+- **`Frame::dt` is a tenth of a second at the most**, so what moves by it does not jump when the window comes back.
+- **Full screen is asked of `Context`** and done after the call: a window that changes size while a picture of it is held loses the picture.
+- **What fails comes back from `run`** as an `Error` to show: no window, no GPU, a program that could not be made, a GPU that went away.
+- **What is done at the end goes in the program's `Drop`.** On macOS, `Quit` in the menu ends the process inside `run`, after it drops the program.
+
+An interface goes over the picture with its own calls, here `vybe-egui`:
+
+```rust,ignore
+fn frame(&mut self, frame: &mut Frame<'_>) -> Next {
+    self.scene.draw(&mut frame.encoder, &frame.view);
+    let (cx, encoder) = (&*frame.cx, &mut frame.encoder);
+    self.panel.frame(cx.window(), cx.device(), cx.queue(), encoder, &frame.view, frame.size, ui);
+    Next::Now
+}
+
+fn event(&mut self, cx: &mut Context, event: &WindowEvent) {
+    let taken = self.panel.event(cx.window(), event);
+}
+```
+
+## The pieces alone
+
+A program with several windows, or with a loop of its own, uses `Gpu` and `Pane`. `Gpu::open` brings up a device that draws on the first window; `Pane::new` is each other window on it.
+
+| Of `Pane` | |
+|---|---|
+| `resize` | on every `WindowEvent::Resized` |
+| `next` | the picture to draw on, or `None` while the window shows none. It puts right a surface that no longer fits, and makes another when it was lost |
+| `present` | shows the picture, after a submit |
+| `wait_for_screen` | one window of a loop waits for the screen, the others do not |
+
+`Gpu::new` takes a device the program asked for by itself.
+
+## A show
+
+`screens` lists the screens by name, `place` puts a window on one, and `cover` fills it: on macOS where it stands, with no space of its own, so nothing slides and the program's other windows stay. Inside the loop, `Context::cover` does it after the call. The cursor is winit's: `window.set_cursor_visible(false)`.
+
+## Trying it
+
+`cargo test` checks the pace of the loop, with no window; `cargo run --example trial` opens one that puts itself to the test in some twenty seconds (size, full screen, minimised), and `cargo run --example trial pieces` tries the pieces alone, `refusal` a program that could not be made. `cargo run --example pulse` is the least program.

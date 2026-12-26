@@ -52,6 +52,7 @@ brings a part, and what is off is neither fetched nor compiled:
 | Feature | In the code | Crate | What |
 |---|---|---|---|
 | always | `vybe::device`, `pass`, `target`, `wgpu` | [`vybe-core`](https://crates.io/crates/vybe-core) | what a renderer on wgpu needs before it draws; no window, no loop |
+| `window` | `vybe::window` | [`vybe-window`](https://crates.io/crates/vybe-window) | a window to draw in, the loop that keeps it drawn, and the screens a show covers |
 | `sketch` | `vybe::sketch` | [`vybe-sketch`](https://crates.io/crates/vybe-sketch) | the chains and the `.vy` patches, with their window |
 | `tweak` | `tune("reach", 0.3, 0.0..=1.0)` inside `live` | `vybe-sketch`, on `vybe-egui` | a slider over the running sketch for each value you name |
 | `egui` | `vybe::egui` | [`vybe-egui`](https://crates.io/crates/vybe-egui) | interfaces: egui with a look, controls and windows of its own |

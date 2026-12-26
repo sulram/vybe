@@ -3065,6 +3065,7 @@ dependencies = [
  "vybe-io",
  "vybe-sketch",
  "vybe-video",
+ "vybe-window",
 ]
 
 [[package]]
@@ -3095,6 +3096,7 @@ dependencies = [
  "pollster",
  "ttf-parser",
  "vybe-core",
+ "vybe-window",
  "winit",
 ]
 
@@ -3115,6 +3117,7 @@ dependencies = [
  "vybe-core",
  "vybe-egui",
  "vybe-sketch",
+ "vybe-window",
  "winit",
 ]
 
@@ -3125,6 +3128,15 @@ dependencies = [
  "gstreamer",
  "gstreamer-app",
  "vybe-core",
+]
+
+[[package]]
+name = "vybe-window"
+version = "0.0.4"
+dependencies = [
+ "pollster",
+ "vybe-core",
+ "winit",
 ]
 
 [[package]]

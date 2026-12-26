@@ -9,6 +9,7 @@ members = ["crates/*"]
 # The crates of the set, by path here and by version on crates.io.
 [workspace.dependencies]
 vybe-core = { path = "crates/vybe-core", version = "0.0.4" }
+vybe-window = { path = "crates/vybe-window", version = "0.0.4" }
 vybe-sketch = { path = "crates/vybe-sketch", version = "0.0.4" }
 vybe-egui = { path = "crates/vybe-egui", version = "0.0.4" }
 vybe-video = { path = "crates/vybe-video", version = "0.0.4" }
@@ -31,6 +32,7 @@ exclude = [".github/", "crates/", "docs/", "editors/", "scripts/", "CONTRIBUTING
 
 [dependencies]
 vybe-core.workspace = true
+vybe-window = { workspace = true, optional = true }
 vybe-sketch = { workspace = true, optional = true }
 vybe-egui = { workspace = true, optional = true }
 vybe-video = { workspace = true, optional = true }
@@ -38,6 +40,7 @@ vybe-io = { workspace = true, optional = true }
 
 # With none, `vybe` is the core.
 [features]
+window = ["dep:vybe-window"] # `vybe::window`: a window, its loop and the screens
 sketch = ["dep:vybe-sketch"] # `vybe::sketch`: the chains and the .vy patches
 tweak = ["sketch", "vybe-sketch?/tweak"] # sliders over a sketch
 egui = ["dep:vybe-egui"]     # `vybe::egui`: the interface, its look and controls

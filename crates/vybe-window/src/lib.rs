@@ -1,0 +1,32 @@
+//! # vybe-window
+//!
+//! A window to draw in with the GPU. Its pieces stand alone, and the loop
+//! is there for who wants it:
+//!
+//! - [`Gpu`] and [`Pane`]: the device, and a window with the surface it shows.
+//!   A program that owns its loop, or has several windows, uses these.
+//! - [`screens`], [`place`] and [`cover`]: a window on a chosen screen, for a show.
+//! - [`Setup`] and [`App`]: one window and its loop. The program says what a
+//!   frame holds and when it needs [another](Next); the loop asks for the frame,
+//!   presents it, and rests while nobody sees the window.
+//!
+//! It draws nothing and knows no interface: events and frames go to the caller
+//! as winit and wgpu make them. Both are re-exported, so a program rides the
+//! same version of each.
+
+mod pace;
+mod pane;
+mod run;
+mod screen;
+
+pub use pace::Next;
+pub use pane::{Error, Gpu, Pane, RETRY};
+pub use run::{App, Context, Frame, Setup};
+pub use screen::{Screen, cover, covers, place, screens};
+pub use vybe_core::wgpu;
+pub use winit;
+
+/// The README's programs, compiled as tests.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

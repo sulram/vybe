@@ -48,7 +48,7 @@ jobs:
 
       - name: Publish to crates.io
         # Cargo sends each after the ones it stands on.
-        run: cargo publish -p vybe-core -p vybe-sketch -p vybe-egui -p vybe-video -p vybe-io -p vybe
+        run: cargo publish -p vybe-core -p vybe-window -p vybe-sketch -p vybe-egui -p vybe-video -p vybe-io -p vybe
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
 

@@ -6,6 +6,7 @@
 //!
 //! | Feature | Module | Crate |
 //! |---|---|---|
+//! | `window` | `vybe::window` | `vybe-window`: a window to draw in, its loop, and the screens a show covers |
 //! | `sketch` | `vybe::sketch` | `vybe-sketch`: the chains and the `.vy` patches |
 //! | `tweak` | | sliders over a sketch, for its named knobs |
 //! | `egui` | `vybe::egui` | `vybe-egui`: an interface, its look and its controls |
@@ -25,3 +26,5 @@ pub use vybe_io as io;
 pub use vybe_sketch as sketch;
 #[cfg(feature = "video")]
 pub use vybe_video as video;
+#[cfg(feature = "window")]
+pub use vybe_window as window;

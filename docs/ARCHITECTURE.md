@@ -5,8 +5,9 @@ A workspace of crates cut by dependency: each heavier or stranger dependency (a 
 | Crate | What | Stands on |
 |---|---|---|
 | `vybe-core` | device, passes, targets, corner warp, the traits of a video clip | wgpu, bytemuck |
-| `vybe-sketch` | the chains, the `.vy` patches, their window and headless render | `vybe-core`, winit |
-| `vybe-egui` | egui on the core, with a look, controls and windows | `vybe-core`, egui |
+| `vybe-window` | a window and its surface, a loop, the screens | `vybe-core`, winit |
+| `vybe-sketch` | the chains, the `.vy` patches, their window and headless render | `vybe-window` |
+| `vybe-egui` | egui on the core, with a look, controls and windows | `vybe-core`, `vybe-window`, egui |
 | `vybe-video` | video with sound | `vybe-core`, GStreamer |
 | `vybe-io` | OSC, and a projector's calibration on disk | rosc |
 | `vybe-cli` | the `vybe` command: run, render and check a patch | `vybe-sketch` |
