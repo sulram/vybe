@@ -324,6 +324,22 @@ voronoi are the same substrate with one piece swapped.
 
 ## Later — deferred wishes (logged, not urgent)
 
+### The gallery, curated
+
+- [ ] **Few examples, each one beautiful.** Today there are sixteen sketches and
+      seven patches, and many exist to exercise one feature. The bar is Dimitre's
+      Braid: every example is a picture worth keeping. Look at them side by side,
+      keep the best, raise the ones that nearly get there (colour, framing, a
+      trail), and drop the rest. A first cut to argue with: `particles_river`,
+      `layers_aurora`, `rainbow_trails`, `particles_swarm` with colour and a
+      trail, `dots_tune_xy`; and `hello`, `trails`, `scenes`, `map-show`. What
+      only a dropped example teaches moves to the docs first.
+- [ ] **The patches live with their language:** `examples/patches/` moves to
+      `crates/vybe-sketch/examples/patches/`, beside the sketches, since the
+      `.vy` parser and player are in `vybe-sketch`. The same change updates the
+      README, AGENTS.md, `.gitignore` and `make-media.sh`, and keeps the
+      patches' media out of the published crate.
+
 Each waits for the kata that pulls it (Golden Rule #2).
 
 - [ ] **Subpatches (`include`)** — a named sub-graph used as a node: the
