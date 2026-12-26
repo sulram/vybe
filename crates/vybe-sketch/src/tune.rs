@@ -21,6 +21,8 @@ thread_local! {
 pub(crate) struct Entry {
     pub name: String,
     pub value: f32,
+    /// Where the sketch put it: what a front-end goes back to.
+    pub default: f32,
     pub min: f32,
     pub max: f32,
     /// A cycling knob: `key` steps it through `0..count` (see [`key_cycle`]).
@@ -51,6 +53,7 @@ fn pick(name: &str, default: f32, min: f32, max: f32, cycle: Option<(Key, u32)>)
                 tunes.push(Entry {
                     name: name.to_owned(),
                     value: default,
+                    default,
                     min,
                     max,
                     cycle,

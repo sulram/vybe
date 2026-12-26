@@ -115,7 +115,7 @@ The *why* lives in [README.md](../README.md); settled decisions in
 | **frame block** | `group(0)` uniforms: resolution, mouse, time — rewritten 60×/s, shared by every pass. |
 | **stroke knobs** | `group(1)` uniforms: one stroke's knobs. **Live**: refreshed from the recipe every frame (a handful of floats), so front-ends — panel now; MIDI/OSC/scripts later — retune a running sketch. The frame/stroke split still keeps per-frame traffic tiny. |
 | **Overlay** | The one seam for front-ends drawn over a running sketch: sees events first, paints over the finished frame. The core knows this trait and nothing else — no UI library ever touches the engine. |
-| **tweak panel** | The first Overlay: one slider per `tune()`d knob, nothing else (`crates/vybe-sketch/src/tweak.rs`, feature `tweak`, zero cost by default). egui core + egui-winit from crates; the *renderer* is ours (~150 lines on our wgpu), because egui-wgpu pins wgpu 29 while the core rides 30. |
+| **tweak panel** | The first Overlay: a slider per `tune()`d knob and a button that takes it back to where the sketch put it, nothing else (`crates/vybe-sketch/src/tweak.rs`, feature `tweak`, zero cost by default). Drawn by `vybe-egui`. |
 | **instancing** | One draw call, many instances; each grid cell (or particle) derives from the instance index alone. No vertex or instance buffers are ever uploaded. |
 | **compute step** | The GPU simulation pass for `Particles`: one compute invocation per particle integrates its state in a storage buffer each frame (`particles.wgsl`). The buffer stays on the GPU; the draw reads the same buffer the step wrote. |
 | **SDF circle** | The circle is cut from a quad in the fragment shader by a signed-distance function — anti-aliasing (and the `soft` knob) for free. |

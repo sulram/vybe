@@ -1125,3 +1125,15 @@ moves are std-only, so the core keeps its two dependencies.
 **Rejected.** *A `vybe-keystone` crate*: one more name to publish for two small
 modules that already have a home. *The file holding a `Warp`*: `vybe-io` would
 pull wgpu in for a list of eight numbers.
+
+## 2026-12-26 — The tweak panel stands on `vybe-egui`
+
+**Decision.** The feature `tweak` of `vybe-sketch` brings `vybe-egui`: its
+renderer, its look and its controls draw the knobs. The sugar without the
+feature stays free of egui.
+
+**Why.** `tweak.rs` held an egui renderer from before `vybe-egui` existed, so
+the set had two of the same thing and the panel wore none of the look.
+
+**Rejected.** *A `vybe-tweak` crate*: the panel is one file, and reads the tune
+registry from inside the sugar.

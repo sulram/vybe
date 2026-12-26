@@ -85,7 +85,7 @@ settled decisions in [DECISIONS.md](docs/DECISIONS.md); what we intend to build 
   - `src/gpu.rs` — the keyed node list + one present/warp pass, on the core.
   - `src/shell.rs` — the winit window; events → the sugar's own `Event`.
   - `src/media.rs` — PNG in/out (the sugar's only file format).
-  - `src/tweak.rs` — the panel Overlay (feature `tweak`; egui, renderer ours).
+  - `src/tweak.rs` — the panel Overlay (feature `tweak`; on `vybe-egui`).
   - `src/shaders/*.wgsl` — WGSL, embedded via `include_str!`.
   - `examples/*.rs` — THE SKETCHES.
 - `crates/vybe-egui` is THE INTERFACE, a standard addon on the core: egui's

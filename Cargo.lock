@@ -3110,11 +3110,10 @@ name = "vybe-sketch"
 version = "0.0.2"
 dependencies = [
  "bytemuck",
- "egui",
- "egui-winit",
  "png",
  "pollster",
  "vybe-core",
+ "vybe-egui",
  "vybe-sketch",
  "winit",
 ]

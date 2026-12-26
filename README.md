@@ -33,7 +33,7 @@ brings a part, and what is off is neither fetched nor compiled:
 |---|---|---|---|
 | always | `vybe::device`, `pass`, `target`, `wgpu` | [`vybe-core`](https://crates.io/crates/vybe-core) | what a renderer on wgpu needs before it draws; no window, no loop |
 | `sketch` | `vybe::sketch` | [`vybe-sketch`](https://crates.io/crates/vybe-sketch) | the chains and the `.vy` patches, with their window |
-| `tweak` | | | sliders over a sketch, for its named knobs |
+| `tweak` | `tune("reach", 0.3, 0.0..=1.0)` inside `live` | `vybe-sketch`, on `vybe-egui` | a slider over the running sketch for each value you name |
 | `egui` | `vybe::egui` | [`vybe-egui`](https://crates.io/crates/vybe-egui) | interfaces: egui with a look, controls and windows of its own |
 | `video` | `vybe::video` | [`vybe-video`](https://crates.io/crates/vybe-video) | video with sound; needs GStreamer on the machine |
 | `io` | `vybe::io` | [`vybe-io`](https://crates.io/crates/vybe-io) | OSC, in and out; a projector's calibration on disk |

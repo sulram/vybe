@@ -17,16 +17,14 @@ pollster = "0.4"       # blocks on wgpu's async without pulling a whole runtime
 bytemuck = { version = "1", features = ["derive"] } # structs -> bytes for the GPU
 png = "0.18"           # frames() in, headless render out — the sugar's only file format
 
-# The tweak panel (feature-gated; zero cost in default builds). egui core is
-# pure math and egui-winit matches our winit; the RENDERER is ours (tweak.rs),
-# because egui-wgpu pins wgpu 29 while the core rides 30.
-egui = { version = "0.35", features = ["bytemuck"], optional = true }
-egui-winit = { version = "0.35", optional = true }
+# The tweak panel (feature-gated; zero cost in default builds): egui on the
+# core, with its look and its controls.
+vybe-egui = { workspace = true, optional = true }
 
 [features]
 # The knobs panel over live() sketches. tune()/live() are always available;
 # the feature only adds the UI that turns them.
-tweak = ["dep:egui", "dep:egui-winit"]
+tweak = ["dep:vybe-egui"]
 
 [dev-dependencies]
 # The workshop always has the panel: this self-dependency turns `tweak` on
