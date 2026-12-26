@@ -1,6 +1,6 @@
 # map-screen.vy · map a 16:9 SCREEN with a 16:10 projector.
 #
-#   scripts/face-and-remote.sh examples/patches/map-screen/map-screen.vy
+#   vybe run crates/vybe-sketch/examples/patches/map-screen/map-screen.vy
 #
 # Same tool, another shape: `picture 1920x1080` makes the picture 16:9, and the
 # keystone's corners are the screen's corners. The remote draws it 16:9 inside

@@ -1,8 +1,8 @@
 # map-show.vy · the whole piece, laptop edition: scenes driven by a sensor, a
 # video with its sound, a keystone, and the remote that calibrates it.
 #
-#   examples/patches/map-show/make-media.sh                       # once
-#   scripts/face-and-remote.sh examples/patches/map-show/map-show.vy --key space=/hands
+#   crates/vybe-sketch/examples/patches/map-show/make-media.sh   # once
+#   vybe run crates/vybe-sketch/examples/patches/map-show/map-show.vy --key space=/hands
 #
 # Hold SPACE = two people holding hands. Hold it 3 s and the main piece plays,
 # picture and sound; let go early and the face falls back to its screensaver.

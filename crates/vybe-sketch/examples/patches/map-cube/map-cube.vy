@@ -1,6 +1,6 @@
 # map-cube.vy · map one SQUARE face of a cube with a 16:10 projector.
 #
-#   scripts/face-and-remote.sh examples/patches/map-cube/map-cube.vy
+#   vybe run crates/vybe-sketch/examples/patches/map-cube/map-cube.vy
 #
 # `picture 1200x1200` is the point: the face renders as a square of its own,
 # and the keystone's four corners are the corners OF THAT SQUARE — drag them in

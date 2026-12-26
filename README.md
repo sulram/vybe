@@ -182,13 +182,13 @@ The rest, grouped by family: `dots{,_tune,_tune_xy}` · `feedback{,_trail}` ·
 `rainbow{,_trails}` · `osc`. Any of them renders headless:
 `VYBE_RENDER="at=2.5 size=500x500 out=frames" cargo run -p vybe-sketch --example feedback`.
 
-The patches live one per folder in `examples/patches/`:
+The patches live one per folder in `crates/vybe-sketch/examples/patches/`:
 
 ```
-cargo run -p vybe-cli -- run examples/patches/hello/hello.vy       # the smallest patch
-cargo run -p vybe-cli -- run examples/patches/trails/trails.vy     # `|` into feedback
-cargo run -p vybe-cli -- run examples/patches/stack/stack.vy       # + * add, and Scalars
-cargo run -p vybe-cli -- run examples/patches/scenes/scenes.vy     # scenes; hold SPACE
+cargo run -p vybe-cli -- run crates/vybe-sketch/examples/patches/hello/hello.vy       # the smallest patch
+cargo run -p vybe-cli -- run crates/vybe-sketch/examples/patches/trails/trails.vy     # `|` into feedback
+cargo run -p vybe-cli -- run crates/vybe-sketch/examples/patches/stack/stack.vy       # + * add, and Scalars
+cargo run -p vybe-cli -- run crates/vybe-sketch/examples/patches/scenes/scenes.vy     # scenes; hold SPACE
 ```
 
 **A picture with a size of its own.** A patch says how big its picture is apart
@@ -196,9 +196,9 @@ from the projector's output — `out window 1920x1200  picture 1200x1200` — an
 names the calibration and the remote it answers to: `keystone <file>  remote
 <port>`. `vybe run` previews the picture at rest; a player built on `vybe-sketch`
 honours the rest of the line — the four corners, fullscreen, the remote over OSC —
-so a patch moves from the desk to
-another machine unchanged. The full piece: `examples/patches/map-show/` (run its
-`make-media.sh` once — vybe renders its own media).
+so a patch moves from the desk to another machine unchanged. The full piece:
+`crates/vybe-sketch/examples/patches/map-show/` (run its `make-media.sh` once —
+vybe renders its own media).
 
 ## Where it's going
 

@@ -27,7 +27,7 @@ readme = "README.md"
 keywords = ["creative-coding", "graphics", "wgpu", "webgpu", "generative-art"]
 categories = ["rendering", "visualization", "multimedia"]
 # Ship only what a consumer needs; dev docs, infra and the patches stay in the repo.
-exclude = [".github/", "crates/", "docs/", "editors/", "examples/", "scripts/", "AGENTS.md", "CLAUDE.md", "rustfmt.toml"]
+exclude = [".github/", "crates/", "docs/", "editors/", "scripts/", "AGENTS.md", "CLAUDE.md", "rustfmt.toml"]
 
 [dependencies]
 vybe-core.workspace = true

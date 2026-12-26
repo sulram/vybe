@@ -2,7 +2,7 @@
 # `add` sums light instead of covering. And a Scalar plugs into any number:
 # `breath` is an oscillator, wired into an opacity and a position.
 #
-#   vybe run examples/patches/stack/stack.vy
+#   vybe run crates/vybe-sketch/examples/patches/stack/stack.vy
 
 breath = osc .2hz .5                          # a sine, -.5 .. +.5
 

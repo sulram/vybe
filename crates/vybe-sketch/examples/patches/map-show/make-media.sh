@@ -1,6 +1,6 @@
 #!/bin/sh
 # Renders the PNG sequence map-show.vy scrubs — with vybe itself, headless.
-# Run from anywhere:  examples/patches/map-show/make-media.sh
+# Run from anywhere:  crates/vybe-sketch/examples/patches/map-show/make-media.sh
 set -e
 cd "$(dirname "$0")"
 vybe() { cargo run -q --release -p vybe-cli -- "$@"; }

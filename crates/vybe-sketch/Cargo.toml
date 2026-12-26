@@ -9,6 +9,8 @@ license = "MIT OR Apache-2.0"
 repository = "https://github.com/sulram/vybe"
 keywords = ["creative-coding", "graphics", "wgpu", "webgpu", "generative-art"]
 categories = ["rendering", "visualization", "multimedia"]
+# What map-show plays is made or kept on each machine; the patches ship.
+exclude = ["examples/patches/*/media/*/", "examples/patches/**/config/"]
 
 [dependencies]
 vybe-core.workspace = true  # the core; wgpu comes through it

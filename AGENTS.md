@@ -46,7 +46,7 @@ settled decisions in [DECISIONS.md](docs/DECISIONS.md); what we intend to build 
 - Point cloud: `cargo run -p vybe-sketch --example <particles|particles_galaxy|particles_swarm|particles_rain|particles_river>`
 - Picked knobs, live: `cargo run -p vybe-sketch --example <dots_tune|dots_tune_xy>` (examples always
   carry the panel via the self dev-dependency; the lib never does)
-- Run a patch: `cargo run -p vybe-cli -- run examples/patches/<name>/<name>.vy`
+- Run a patch: `cargo run -p vybe-cli -- run crates/vybe-sketch/examples/patches/<name>/<name>.vy`
   — it hot-reloads on save, keeping state by name; a broken save keeps the last good patch
   (`hello`, `trails`, `stack`, `scenes`, `map-cube`, `map-screen`, `map-show`)
 - `vybe run` is the author's preview: the picture at rest, in a window. The
@@ -88,11 +88,11 @@ settled decisions in [DECISIONS.md](docs/DECISIONS.md); what we intend to build 
   - `src/tweak.rs` — the panel Overlay (feature `tweak`; on `vybe-egui`).
   - `src/shaders/*.wgsl` — WGSL, embedded via `include_str!`.
   - `examples/*.rs` — THE SKETCHES.
+  - `examples/patches/<name>/` — THE PATCHES.
 - `crates/vybe-egui` is THE INTERFACE, a standard addon on the core: egui's
   renderer, a theme, controls and windows. What to use for what, and the rules
   of its look: [its README](crates/vybe-egui/README.md). See it all:
   `cargo run -p vybe-egui --example gallery`.
-- `examples/patches/<name>/`, at the repo root — THE PATCHES.
 - `scripts/package.py` — makes the application of a program, GStreamer inside
   or not: [PACKAGING.md](docs/PACKAGING.md).
 - `editors/vscode/` — `.vy` highlighting; its grammar is GENERATED, never edited.

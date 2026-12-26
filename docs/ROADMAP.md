@@ -23,7 +23,7 @@ The thesis shifted (DECISIONS 2026-09-20): **the patch is the product.** The
 pulling kata is a projected cube installation; this section follows the order
 of the 0.0.2 design brief. Acceptance: `vybe render map-show.vy --osc
 "/hands 1 @1s"` shows idle → touch → play on a Mac, no Pi, no GStreamer — **met**
-(`examples/patches/map-show/`).
+(`crates/vybe-sketch/examples/patches/map-show/`).
 
 ### Pick up here (agreed order, 2026-09-20)
 
@@ -324,6 +324,8 @@ voronoi are the same substrate with one piece swapped.
 
 ## Later — deferred wishes (logged, not urgent)
 
+Each waits for the kata that pulls it (Golden Rule #2).
+
 ### The gallery, curated
 
 - [ ] **Few examples, each one beautiful.** Today there are sixteen sketches and
@@ -334,13 +336,8 @@ voronoi are the same substrate with one piece swapped.
       `layers_aurora`, `rainbow_trails`, `particles_swarm` with colour and a
       trail, `dots_tune_xy`; and `hello`, `trails`, `scenes`, `map-show`. What
       only a dropped example teaches moves to the docs first.
-- [ ] **The patches live with their language:** `examples/patches/` moves to
-      `crates/vybe-sketch/examples/patches/`, beside the sketches, since the
-      `.vy` parser and player are in `vybe-sketch`. The same change updates the
-      README, AGENTS.md, `.gitignore` and `make-media.sh`, and keeps the
-      patches' media out of the published crate.
 
-Each waits for the kata that pulls it (Golden Rule #2).
+### The language and the engine
 
 - [ ] **Subpatches (`include`)** — a named sub-graph used as a node: the
       venue's attract loop, the house color field, the standard fade. State
@@ -448,7 +445,7 @@ The katas that already pulled their features (the proof it sings).
       particle swarm spells `add`, a disc rides the `over` default), worlds
       bound to lets then composed.
 
-Patches (`examples/patches/<name>/`), 0.0.2:
+Patches (`crates/vybe-sketch/examples/patches/<name>/`), 0.0.2:
 
 - [x] `hello` — the smallest patch. `trails` — `|` into `feedback` (twin of the
       `feedback` sketch, pixel for pixel). `stack` — `+ * add` and Scalars.

@@ -2,7 +2,7 @@
 # A scene is a named picture; a transition fires on the frame its condition
 # BECOMES true while its `from` scene shows. Hold SPACE to go, let go to return.
 #
-#   vybe run examples/patches/scenes/scenes.vy
+#   vybe run crates/vybe-sketch/examples/patches/scenes/scenes.vy
 #
 # `/key/space` is an input like any other: the window writes every key and the
 # mouse into the same address space OSC lands in.
