@@ -16,7 +16,7 @@ cargo run -p vybe-egui --example gallery
 
 ```toml
 [dependencies]
-vybe-egui = "0.0.5"
+vybe-egui = "0.0.6"
 ```
 
 The set under one name brings it too: `vybe`, with the feature `egui`, has this crate as `vybe::egui`.

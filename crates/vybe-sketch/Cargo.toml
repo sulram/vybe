@@ -1,6 +1,6 @@
 [package]
 name = "vybe-sketch"
-version = "0.0.5"
+version = "0.0.6"
 edition = "2024"
 rust-version = "1.92"
 description = "Creative coding on wgpu: chains of shapes, feedback, layers and particles, and the .vy patch language, with their window and loop."

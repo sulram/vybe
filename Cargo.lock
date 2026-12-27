@@ -3058,7 +3058,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "vybe"
-version = "0.0.5"
+version = "0.0.6"
 dependencies = [
  "vybe-core",
  "vybe-egui",
@@ -3070,7 +3070,7 @@ dependencies = [
 
 [[package]]
 name = "vybe-cli"
-version = "0.0.5"
+version = "0.0.6"
 dependencies = [
  "clap",
  "vybe-sketch",
@@ -3079,7 +3079,7 @@ dependencies = [
 
 [[package]]
 name = "vybe-core"
-version = "0.0.5"
+version = "0.0.6"
 dependencies = [
  "bytemuck",
  "wgpu",
@@ -3087,7 +3087,7 @@ dependencies = [
 
 [[package]]
 name = "vybe-egui"
-version = "0.0.5"
+version = "0.0.6"
 dependencies = [
  "bytemuck",
  "egui",
@@ -3102,14 +3102,14 @@ dependencies = [
 
 [[package]]
 name = "vybe-io"
-version = "0.0.5"
+version = "0.0.6"
 dependencies = [
  "rosc",
 ]
 
 [[package]]
 name = "vybe-sketch"
-version = "0.0.5"
+version = "0.0.6"
 dependencies = [
  "bytemuck",
  "png",
@@ -3123,7 +3123,7 @@ dependencies = [
 
 [[package]]
 name = "vybe-video"
-version = "0.0.5"
+version = "0.0.6"
 dependencies = [
  "gstreamer",
  "gstreamer-app",
@@ -3132,7 +3132,7 @@ dependencies = [
 
 [[package]]
 name = "vybe-window"
-version = "0.0.5"
+version = "0.0.6"
 dependencies = [
  "png",
  "pollster",

@@ -35,7 +35,7 @@ Linux.
 
 ```toml
 [dependencies]
-vybe = { version = "0.0.5", features = ["sketch"] }
+vybe = { version = "0.0.6", features = ["sketch"] }
 ```
 
 ```rust

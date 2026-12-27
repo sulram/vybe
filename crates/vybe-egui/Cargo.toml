@@ -2,7 +2,7 @@
 # egui-wgpu pins wgpu 29 while the core rides 30.
 [package]
 name = "vybe-egui"
-version = "0.0.5"
+version = "0.0.6"
 edition = "2024"
 rust-version = "1.92"
 description = "An egui renderer on the vybe core, the Tekne DS theme, and the glue for a winit window."

@@ -1,6 +1,6 @@
 [package]
 name = "vybe-core"
-version = "0.0.5"
+version = "0.0.6"
 edition = "2024"
 rust-version = "1.92"
 description = "The core of the vybe creative-coding set on Rust + wgpu (WebGPU): device bring-up, bind groups, passes and targets. Opens no window, owns no loop."
