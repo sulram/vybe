@@ -35,6 +35,7 @@ impl GStreamer {
         gst::init().map(|()| Self).map_err(|e| {
             format!(
                 "GStreamer did not start: {e}\n    help: install it —  macOS: brew install gstreamer   \
+                 Windows: winget install gstreamerproject.gstreamer   \
                  Debian/Pi: apt install gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav"
             )
         })
@@ -43,9 +44,10 @@ impl GStreamer {
 
 /// Points GStreamer at the copy an application carries, when it carries one:
 /// `Contents/Resources/gstreamer/plugins` in a macOS bundle, or
-/// `gstreamer/plugins` beside the program. Then only those plugins are used,
-/// whatever the machine has installed. With no such folder it does nothing,
-/// and the installed GStreamer plays.
+/// `gstreamer/plugins` beside the program, with its libraries in
+/// `gstreamer/bin` on Windows. Then only those plugins are used, whatever the
+/// machine has installed. With no such folder it does nothing, and the
+/// installed GStreamer plays.
 ///
 /// `scripts/package.py` of the repository puts the copy there: see
 /// [the guide](https://github.com/sulram/vybe/blob/main/docs/PACKAGING.md).
@@ -65,6 +67,19 @@ pub unsafe fn use_bundled() {
     else {
         return;
     };
+    // On Windows GStreamer's libraries sit in `gstreamer/bin`, and the
+    // program loads them at their first use, from where it is told.
+    #[cfg(windows)]
+    if let Ok(libraries) = folder.join("gstreamer/bin").canonicalize() {
+        use std::os::windows::ffi::OsStrExt;
+        #[link(name = "kernel32")]
+        unsafe extern "system" {
+            fn SetDllDirectoryW(path: *const u16) -> i32;
+        }
+        let wide: Vec<u16> = libraries.as_os_str().encode_wide().chain([0]).collect();
+        // SAFETY: a path the system copies, ending in zero.
+        unsafe { SetDllDirectoryW(wide.as_ptr()) };
+    }
     let name = program.file_stem().unwrap_or_default().to_string_lossy();
     let list = std::env::temp_dir().join(format!("{name}-gstreamer.bin"));
     // SAFETY: the caller's word, above.

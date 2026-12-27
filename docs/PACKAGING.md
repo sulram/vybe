@@ -108,7 +108,7 @@ A crate that brings such a thing declares it the same way, for every program on 
 ## GStreamer inside
 
 - The script copies the plugins listed in its `PLUGINS` and every library they ask for, 18 MB, and turns their paths to the copy. They play H.264, HEVC, AAC and ProRes from MP4 and MOV. A format that does not play asks for one more plugin in the list.
-- `libav` stays out: Homebrew's brings ffmpeg, x264 and x265 under the GPL. The script stops if a library asks for one of them.
+- On macOS `libav` stays out: Homebrew's brings ffmpeg, x264 and x265 under the GPL. The script stops if a library asks for one of them.
 - Homebrew builds for the macOS it runs on, so the application asks for that version or a later one, and for the same processor. The script prints which.
 - The test of a bundle is to play a video with Homebrew out of reach: `sandbox-exec` with a profile that denies `/opt/homebrew`.
 
@@ -120,4 +120,17 @@ A crate that brings such a thing declares it the same way, for every program on 
 
 The application is a folder, `target/package/<productName>/` or `<out>/<productName>/`, with no installer and no packager: the program, `Licences.txt` and the `resources` beside it. It runs from wherever the folder is copied. A new build is copied over the folder file by file, so the settings and media a person keeps in it stay.
 
-Python is `python` there: `scripts/app.sh` takes whichever of `python3` and `python` runs. Gathering GStreamer is written for macOS alone, so a build on Windows passes `--no-gstreamer` and uses the one installed. `use_bundled` already looks for `gstreamer/plugins` beside the program.
+Python is `python` there: `scripts/app.sh` takes whichever of `python3` and `python` runs.
+
+GStreamer comes from its own installer, `winget install gstreamerproject.gstreamer`, which the script finds by `GSTREAMER_1_0_ROOT_MSVC_X86_64` or in the places it installs to; the build takes its `pkg-config`. Inside the folder:
+
+| Path | Holds |
+|---|---|
+| `<program>.exe` | the program, linked to load GStreamer's libraries at their first use |
+| `VCRUNTIME140*.dll`, `MSVCP140.dll` | the runtime of Visual C++, which a fresh Windows lacks and Microsoft lets an application carry |
+| `gstreamer/bin/` | GStreamer's libraries, found through `use_bundled`, which points the system at them |
+| `gstreamer/plugins/` | the plugins: those of macOS with `d3d11`, `wasapi2` and `libav` in place of `applemedia` and `osxaudio` |
+
+- Direct3D 11 decodes H.264, HEVC, VP9 and AV1 on the GPU; `libav` decodes AAC and ProRes, which Windows does not. Its ffmpeg is built under the LGPL in GStreamer's installer, and the script stops at one whose configuration says `--enable-gpl` or `--enable-nonfree`, and at `x264` and `x265`.
+- The licences come from `share/licenses/` of the installation, by the table in the script that says which folder each library comes from: a new library stops the script until it has its line.
+- The test of a folder is to play a video from a terminal whose `PATH` holds no GStreamer: the installer puts it on none.

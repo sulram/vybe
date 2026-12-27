@@ -21,21 +21,30 @@ inside. In the program, `vybe_video::use_bundled` points GStreamer there.
 
 import argparse
 import json
+import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tomllib
 from pathlib import Path
 
-# What plays H.264, HEVC, AAC and ProRes from MP4 and MOV with the system's own
-# decoders. Another format may ask for one more. `libav` stays out: Homebrew's
-# brings ffmpeg, x264 and x265, under the GPL.
+# What plays H.264, HEVC, AAC and ProRes from MP4 and MOV, with the system's
+# own decoders where it has them. Another format may ask for one more.
 PLUGINS = """
-app applemedia audioconvert audioparsers audioresample autodetect coreelements
-deinterlace isomp4 osxaudio playback typefindfunctions videoconvertscale
-videofilter videoparsersbad volume
+app audioconvert audioparsers audioresample autodetect coreelements deinterlace
+isomp4 playback typefindfunctions videoconvertscale videofilter videoparsersbad
+volume
 """.split()
+SYSTEM_PLUGINS = {
+    # VideoToolbox and AudioToolbox decode everything. `libav` stays out:
+    # Homebrew's brings ffmpeg, x264 and x265, under the GPL.
+    "darwin": ["applemedia", "osxaudio"],
+    # Direct3D 11 decodes the video; `libav`, of an ffmpeg under the LGPL in
+    # GStreamer's own build, decodes AAC and ProRes, which Windows does not.
+    "win32": ["d3d11", "wasapi2", "libav"],
+}
 GPL = re.compile(r"lib(x264|x265|avcodec|avformat|avfilter|avutil|postproc|swscale)\b")
 
 ask = argparse.ArgumentParser()
@@ -57,6 +66,40 @@ def run(*command, **more):
     return done.stdout
 
 
+def imports(file, delayed=True):
+    """The libraries a Windows program or library asks for, by name: its
+    import table and, unless told not to, its delayed one."""
+    data = Path(file).read_bytes()
+    pe = struct.unpack_from("<I", data, 0x3C)[0]
+    count, optional_size = struct.unpack_from("<2xH12xH", data, pe + 4)
+    optional = pe + 24
+    directories = optional + (112 if struct.unpack_from("<H", data, optional)[0] == 0x20B else 96)
+    sections = [struct.unpack_from("<8xIIII", data, optional + optional_size + 40 * i) for i in range(count)]
+
+    def offset(rva):
+        for size, address, raw_size, raw in sections:
+            if address <= rva < address + max(size, raw_size):
+                return rva - address + raw
+        sys.exit(f"{file}: an address outside its sections")
+
+    names = []
+    # The import directory, of entries of 20 bytes with the name at 12; the
+    # delayed one, of 32 with the name at 4.
+    for directory, step, at_name in [(1, 20, 12), (13, 32, 4)][: 1 + delayed]:
+        rva = struct.unpack_from("<I", data, directories + 8 * directory)[0]
+        at = offset(rva) if rva else None
+        while at is not None and any(data[at : at + step]):
+            start = offset(struct.unpack_from("<I", data, at + at_name)[0])
+            names.append(data[start : data.index(b"\0", start)].decode())
+            at += step
+    return names
+
+
+# The runtime of Visual C++, which the program and GStreamer ask for and a
+# fresh Windows lacks: Microsoft lets an application carry it beside itself.
+RUNTIME = re.compile(r"(vcruntime140(_1)?|msvcp140(_\w+)?|concrt140)\.dll", re.I)
+
+
 package = tomllib.loads((folder / "Cargo.toml").read_text())["package"]
 metadata = package.get("metadata", {})
 ours = metadata.get("application", {})
@@ -67,19 +110,52 @@ flags = [f"--features={','.join(features)}"] if features else []
 if ask.no_default_features:
     flags.append("--no-default-features")
 gstreamer = ours.get("gstreamer", False) and not ask.no_gstreamer
-if gstreamer and sys.platform != "darwin":
-    sys.exit("GStreamer goes inside on macOS alone so far: pass --no-gstreamer")
+
+
+def gstreamer_root():
+    """Where GStreamer's own installer for Windows put it, for this user or
+    for all, or None."""
+    places = [
+        os.environ.get("GSTREAMER_1_0_ROOT_MSVC_X86_64"),
+        Path(os.environ.get("LOCALAPPDATA", "")) / "Programs/gstreamer/1.0/msvc_x86_64",
+        Path(os.environ.get("ProgramFiles", "")) / "gstreamer/1.0/msvc_x86_64",
+        "C:/gstreamer/1.0/msvc_x86_64",
+    ]
+    return next((Path(p) for p in places if p and (Path(p) / "bin/gstreamer-1.0-0.dll").exists()), None)
+
+
+build = dict(os.environ)
+root = gstreamer_root() if sys.platform == "win32" else None
+if root:
+    # The build finds GStreamer through its pkg-config, which the installer
+    # carries, and the program finds its libraries on the path.
+    build["PATH"] = f"{root / 'bin'}{os.pathsep}{build.get('PATH', '')}"
+    build["PKG_CONFIG_PATH"] = str(root / "lib/pkgconfig")
+if gstreamer and sys.platform == "win32" and not root:
+    sys.exit("GStreamer is not installed: winget install gstreamerproject.gstreamer, or pass --no-gstreamer")
 
 target = Path(
     json.loads(run("cargo", "metadata", "--no-deps", "--format-version=1", cwd=folder))["target_directory"]
 )
-subprocess.run(["cargo", "build", "--release", *flags, "--target-dir", target], cwd=folder, check=True)
+subprocess.run(["cargo", "build", "--release", *flags, "--target-dir", target], cwd=folder, check=True, env=build)
+binary = name + (".exe" if sys.platform == "win32" else "")
+if gstreamer and sys.platform == "win32":
+    # Windows loads what a program asks for before it starts, from beside it
+    # or the path. The program is linked again to load GStreamer's libraries
+    # at their first use instead, by which time `vybe_video::use_bundled` has
+    # pointed the system at gstreamer/bin: they leave the program's side.
+    later = [d for d in imports(target / "release" / binary, delayed=False) if (root / "bin" / d).exists()]
+    links = [w for d in later for w in ("-C", f"link-arg=/DELAYLOAD:{d}")] + ["-C", "link-arg=delayimp.lib"]
+    if later:
+        subprocess.run(["cargo", "rustc", "--release", "--bin", name, *flags, "--target-dir", target, "--", *links],
+                       cwd=folder, check=True, env=build)
+    if left :=[d for d in imports(target / "release" / binary, delayed=False) if (root / "bin" / d).exists()]:
+        sys.exit(f"{binary} still asks for {left} as it starts")
 
 # Everything is gathered here: cargo's own copy of the program stays as built.
 stage = target / "package" / name
 shutil.rmtree(stage, ignore_errors=True)
 stage.mkdir(parents=True)
-binary = name + (".exe" if sys.platform == "win32" else "")
 program = stage / binary
 shutil.copy2(target / "release" / binary, program)
 licences = stage / "Licences.txt"
@@ -112,7 +188,7 @@ def bundle_gstreamer():
 
     # Each copy, with the file it came from.
     queue, origins, system = [(program, program)], {}, (0, 0)
-    for plugin in PLUGINS:
+    for plugin in PLUGINS + SYSTEM_PLUGINS["darwin"]:
         origin = (brew / f"lib/gstreamer-1.0/libgst{plugin}.dylib").resolve(strict=True)
         copy = plugins / f"libgst{plugin}.dylib"
         shutil.copyfile(origin, copy)
@@ -169,15 +245,114 @@ def bundle_gstreamer():
     return system
 
 
+# The folder of share/licenses each library comes from, by the start of its
+# name: the first that matches.
+RECIPES = [
+    (r"gst(reamer|base|controller|net)-", "gstreamer-1.0"),
+    (r"gst(app|audio|video|pbutils|tag|riff|rtp|rtsp|sdp|fft|allocators|gl)-", "gst-plugins-base-1.0"),
+    (r"gst", "gst-plugins-bad-1.0"),
+    (r"(glib|gobject|gmodule|gio|gthread)-", "glib"),
+    (r"intl-", "proxy-libintl"),
+    (r"ffi-", "libffi"),
+    (r"pcre2-", "pcre2"),
+    (r"z-", "zlib"),
+    (r"orc-", "orc"),
+    (r"(av|sw)\w+-", "ffmpeg"),
+    (r"bz2", "bzip2"),
+    (r"iconv", "libiconv"),
+]
+# The module each plugin comes from, when the installer keeps no folder of
+# its own for it: all are under the LGPL, whose text is the core's.
+MODULES = {
+    "gstreamer-1.0": ["coreelements"],
+    "gst-plugins-base-1.0": "app audioconvert audioresample playback typefindfunctions videoconvertscale volume".split(),
+    "gst-plugins-good-1.0": "audioparsers autodetect deinterlace isomp4 videofilter".split(),
+    "gst-plugins-bad-1.0": "videoparsersbad d3d11 wasapi2".split(),
+    "gst-libav-1.0": ["libav"],
+}
+
+
+def gstreamer_licences(copies):
+    """Adds to the licences the texts of what was copied, from the folder
+    GStreamer's installer keeps each in."""
+    kept = root / "share/licenses"
+    whose = {}
+    for origin in copies:
+        if RUNTIME.fullmatch(origin.name):
+            continue
+        if origin.parent.name == "gstreamer-1.0":
+            plugin = origin.stem.removeprefix("gst")
+            recipe = next((m for m, ps in MODULES.items() if plugin in ps), None)
+        else:
+            recipe = next((r for start, r in RECIPES if re.match(start, origin.name, re.I)), None)
+        if recipe is None:
+            sys.exit(f"{origin.name}: say in RECIPES or MODULES which licence it comes under")
+        whose.setdefault(recipe, []).append(origin.name)
+    with licences.open("a", encoding="utf-8") as out:
+        for recipe, files in sorted(whose.items()):
+            texts = sorted((kept / recipe).glob("*")) or sorted((kept / "gstreamer-1.0").glob("LGPL*"))
+            if not texts:
+                sys.exit(f"{recipe} ships no licence text")
+            for text in texts:
+                line = "=" * 78
+                out.write(f"\n{line}\n{recipe} ({', '.join(sorted(files))}): {text.name}\n{line}\n\n")
+                out.write(text.read_text(errors="replace"))
+
+
+def bundle_gstreamer_windows():
+    """Copies GStreamer to the stage: the libraries in gstreamer/bin, the
+    plugins in gstreamer/plugins, and the runtime of Visual C++ beside the
+    program. Returns the copies, by the file each came from."""
+    libraries, plugins = stage / "gstreamer/bin", stage / "gstreamer/plugins"
+    libraries.mkdir(parents=True)
+    plugins.mkdir()
+    queue, copies = [program], {}
+    for plugin in PLUGINS + SYSTEM_PLUGINS["win32"]:
+        origin = root / f"lib/gstreamer-1.0/gst{plugin}.dll"
+        if not origin.exists():
+            sys.exit(f"{origin} is not installed")
+        copies[origin] = plugins / origin.name
+        queue.append(origin)
+    system = Path(os.environ.get("SystemRoot", "C:/Windows")) / "System32"
+    while queue:
+        for asked in imports(queue.pop()):
+            origin = root / "bin" / asked
+            if not origin.exists():
+                origin = system / asked
+                if not RUNTIME.fullmatch(asked) or not origin.exists():
+                    continue  # the system's own
+            if origin in copies:
+                continue
+            # The runtime is asked for as the program starts; GStreamer's
+            # libraries, at their first use.
+            copies[origin] = (stage if RUNTIME.fullmatch(asked) else libraries) / origin.name
+            queue.append(origin)
+    for origin, copy in copies.items():
+        name = origin.name.lower()
+        if re.match(r"(lib)?(x264|x265|postproc)", name):
+            sys.exit(f"{origin.name} is under the GPL")
+        # GStreamer's ffmpeg is built under the LGPL; one that is not says
+        # so in the configuration each of its libraries carries.
+        if re.match(r"(av|sw)\w+-\d+\.dll", name) and re.search(rb"--enable-(gpl|nonfree)", origin.read_bytes()):
+            sys.exit(f"{origin.name} is of an ffmpeg built under the GPL")
+        shutil.copyfile(origin, copy)
+    size = sum(c.stat().st_size for c in copies.values()) / 1e6
+    gstreamer_licences(copies)
+    print(f"GStreamer inside: {len(copies)} files, {size:.0f} MB")
+    return copies
+
+
 macos = dict(config.get("macos", {}))
-if gstreamer:
+if gstreamer and sys.platform == "win32":
+    bundle_gstreamer_windows()
+elif gstreamer:
     system = bundle_gstreamer()
     resources.append({"src": str(stage / "gstreamer"), "target": "gstreamer"})
     # Homebrew builds for the system it is on, so the application asks for it.
     asked = tuple(int(n) for n in macos.get("minimumSystemVersion", "0.0").split("."))
     macos["minimumSystemVersion"] = "{}.{}".format(*max(asked, system))
 
-if gstreamer and "entitlements" not in macos:
+if gstreamer and sys.platform == "darwin" and "entitlements" not in macos:
     # What the hardened runtime refuses and GStreamer uses: orc writes the
     # code that converts pictures as it runs.
     keys = ["com.apple.security.cs.allow-jit"]
@@ -216,13 +391,12 @@ if sys.platform == "win32":
     # what it carries. It is copied over what the folder holds, file by
     # file, so a person's settings and media beside the program stay.
     app = (ask.out or target / "package") / config["productName"]
-    app.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(program, app / binary)
+    shutil.copytree(stage, app, dirs_exist_ok=True)
     for extra in resources:
         source, place = Path(extra["src"]), app / extra["target"]
         if source.is_dir():
             shutil.copytree(source, place, dirs_exist_ok=True)
-        else:
+        elif not source.is_relative_to(stage):
             place.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, place)
     print(app / binary)
