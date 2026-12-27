@@ -187,6 +187,13 @@ impl Setup {
         }
     }
 
+    /// The window's icon on Windows and Linux, from a PNG: see [`icon`](crate::icon).
+    /// macOS shows the application's.
+    pub fn icon(mut self, png: &[u8]) -> Self {
+        self.window = self.window.with_window_icon(crate::icon(png));
+        self
+    }
+
     /// The size of what is inside the window, in points.
     pub fn size(mut self, width: f32, height: f32) -> Self {
         self.window = self.window.with_inner_size(LogicalSize::new(width, height));

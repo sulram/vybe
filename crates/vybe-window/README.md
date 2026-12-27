@@ -74,6 +74,10 @@ A program with several windows, or with a loop of its own, uses `Gpu` and `Pane`
 
 `Gpu::new` takes a device the program asked for by itself.
 
+## An icon
+
+`Setup::icon(include_bytes!("icon.png"))` gives the window its icon on Windows and Linux, on the title bar, the task bar and the switcher; a window of its own takes `icon(png)` in `with_window_icon`. macOS shows the application's icon instead.
+
 ## A console on Windows
 
 A program with a window is built for windows on Windows, `#![cfg_attr(windows, windows_subsystem = "windows")]`, so a double click opens no console beside it. `attach_console`, first in `main`, attaches it to the terminal that started it, where what it prints shows, and says whether there was one: none means a double click. The terminal does not wait for such a program, so one that is mostly a command keeps its console.

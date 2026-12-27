@@ -3134,6 +3134,7 @@ dependencies = [
 name = "vybe-window"
 version = "0.0.5"
 dependencies = [
+ "png",
  "pollster",
  "vybe-core",
  "winit",

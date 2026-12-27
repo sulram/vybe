@@ -16,3 +16,4 @@ categories = ["gui", "rendering"]
 vybe-core.workspace = true # the device; wgpu comes through it
 winit = "0.30"
 pollster = "0.4" # blocks on wgpu's async
+png = "0.18" # the window's icon
