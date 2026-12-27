@@ -76,7 +76,7 @@ A program with several windows, or with a loop of its own, uses `Gpu` and `Pane`
 
 ## An icon
 
-`Setup::icon(include_bytes!("icon.png"))` gives the window its icon on Windows and Linux, on the title bar, the task bar and the switcher; a window of its own takes `icon(png)` in `with_window_icon`. macOS shows the application's icon instead.
+`Setup::icon(include_bytes!("icon.png"))` gives the window its icon on Windows and Linux, on the title bar, the task bar and the switcher; a window of its own takes `with_icon(attributes, png)`, which on Windows gives the task bar its own too. macOS shows the application's icon instead.
 
 ## A console on Windows
 

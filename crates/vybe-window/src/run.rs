@@ -190,7 +190,7 @@ impl Setup {
     /// The window's icon on Windows and Linux, from a PNG: see [`icon`](crate::icon).
     /// macOS shows the application's.
     pub fn icon(mut self, png: &[u8]) -> Self {
-        self.window = self.window.with_window_icon(crate::icon(png));
+        self.window = crate::with_icon(self.window, png);
         self
     }
 

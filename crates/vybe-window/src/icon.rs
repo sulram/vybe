@@ -1,6 +1,17 @@
 //! The icon of a window, from a PNG the program carries.
 
-use winit::window::Icon;
+use winit::window::{Icon, WindowAttributes};
+
+/// `attributes` with the icon of `png` on the title bar and, on Windows,
+/// on the task bar and the switcher, which take a larger one of their own.
+pub fn with_icon(attributes: WindowAttributes, png: &[u8]) -> WindowAttributes {
+    #[cfg(windows)]
+    let attributes = {
+        use winit::platform::windows::WindowAttributesExtWindows;
+        attributes.with_taskbar_icon(icon(png))
+    };
+    attributes.with_window_icon(icon(png))
+}
 
 /// A window's icon from a PNG: what Windows and Linux show on the title bar,
 /// the task bar and the switcher. macOS shows the application's icon and
