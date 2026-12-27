@@ -1,6 +1,6 @@
 # The application of a program
 
-`scripts/package.py` builds a program and makes its application: a `.app` or `.dmg` for macOS that opens with a double click, with GStreamer inside or not. It is a Python script on the standard library alone, and works for any Rust program, on vybe or not: clone this repository once and call it from the folder of the program.
+`scripts/package.py` builds a program and makes its application: a `.app` or `.dmg` for macOS that opens with a double click, with GStreamer inside or not, and a folder for Windows ([Windows](#windows)). It is a Python script on the standard library alone, and works for any Rust program, on vybe or not: clone this repository once and call it from the folder of the program.
 
 ```sh
 git clone https://github.com/sulram/vybe ~/vybe
@@ -8,7 +8,7 @@ cd my-program
 ~/vybe/scripts/package.py
 ```
 
-The application is in `target/package/`. [cargo-packager](https://github.com/crabnebula-dev/cargo-packager) assembles and signs the bundle; the script hands it what it does not know how to gather.
+The application is in `target/package/`. On macOS [cargo-packager](https://github.com/crabnebula-dev/cargo-packager) assembles and signs the bundle; the script hands it what it does not know how to gather.
 
 | Part | Does |
 |---|---|
@@ -20,7 +20,7 @@ The application is in `target/package/`. [cargo-packager](https://github.com/cra
 
 ## A new application
 
-1. Once a machine: Python 3.11 or later, `cargo install cargo-packager --locked`, and `brew install gstreamer` where there is video.
+1. Once a machine: Python 3.11 or later, and on macOS `cargo install cargo-packager --locked` and `brew install gstreamer` where there is video.
 2. In the program's `Cargo.toml`:
 
    ```toml
@@ -57,7 +57,7 @@ Every other key of [cargo-packager's configuration](https://docs.rs/cargo-packag
 - One square PNG of 1024 pixels, at `tools/icon.png`. The script makes the ten sizes macOS asks for, so the drawing has to read at 16 pixels: few shapes, strong contrast.
 - Fill the square to its corners, with no rounding and no shadow of your own: macOS 26 cuts the corners itself. An older one shows the square as drawn.
 - macOS keeps the old icon for a while after a new build. `touch "My Program.app"` makes it look again.
-- Windows asks for an `.ico` for its installers, beside the PNG in `icons`: `icons = ["tools/icon.png", "tools/icon.ico"]`. The script turns the PNG into an `.icns` when it stands alone.
+- The script turns the PNG into an `.icns` when it stands alone. The program of the Windows folder carries no icon yet.
 
 ## What goes with the program
 
@@ -118,4 +118,6 @@ A crate that brings such a thing declares it the same way, for every program on 
 
 ## Windows
 
-The packager makes `.msi` and `.exe` installers there. Gathering GStreamer is written for macOS alone, so a build on Windows passes `--no-gstreamer` and uses the one installed. `use_bundled` already looks for `gstreamer/plugins` beside the program.
+The application is a folder, `target/package/<productName>/` or `<out>/<productName>/`, with no installer and no packager: the program, `Licences.txt` and the `resources` beside it. It runs from wherever the folder is copied. A new build is copied over the folder file by file, so the settings and media a person keeps in it stay.
+
+Python is `python` there: `scripts/app.sh` takes whichever of `python3` and `python` runs. Gathering GStreamer is written for macOS alone, so a build on Windows passes `--no-gstreamer` and uses the one installed. `use_bundled` already looks for `gstreamer/plugins` beside the program.

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Makes the application of a program, with cargo-packager.
+"""Makes the application of a program: a bundle of cargo-packager's on macOS,
+a folder on Windows.
 
     scripts/package.py [crate folder] [--no-gstreamer] [--features "a b"] [--no-default-features] [--out <folder>]
 
@@ -46,8 +47,6 @@ ask.add_argument("--out", type=Path, help="a folder to put the application in")
 ask = ask.parse_args()
 
 here = Path(__file__).resolve().parent
-if ask.out and sys.platform != "darwin":
-    sys.exit("--out moves a macOS application: on Windows the installer stays in target/package")
 folder = ask.folder.resolve()
 
 
@@ -211,6 +210,23 @@ for extra in config.get("resources", []):
     if not (folder / source).exists():
         sys.exit(f"resources: {folder / source} does not exist")
     resources.append({"src": str(folder / source), "target": place})
+
+if sys.platform == "win32":
+    # On Windows the application is a folder: the program, and beside it
+    # what it carries. It is copied over what the folder holds, file by
+    # file, so a person's settings and media beside the program stay.
+    app = (ask.out or target / "package") / config["productName"]
+    app.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(program, app / binary)
+    for extra in resources:
+        source, place = Path(extra["src"]), app / extra["target"]
+        if source.is_dir():
+            shutil.copytree(source, place, dirs_exist_ok=True)
+        else:
+            place.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, place)
+    print(app / binary)
+    sys.exit()
 
 config |= {
     "name": name,
