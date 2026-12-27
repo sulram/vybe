@@ -12,7 +12,10 @@ use egui::{
     Rect, Sense, Shape, Stroke, Ui, Vec2, WidgetInfo, WidgetType, pos2, vec2,
 };
 
-use crate::theme;
+use crate::{
+    cycle::{self, Cycle},
+    theme,
+};
 
 /// How the sections of a group stand apart.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -30,6 +33,7 @@ pub enum Look {
 pub struct Section<'a> {
     title: &'a str,
     summary: String,
+    clock: Option<Cycle<'a>>,
     open: bool,
 }
 
@@ -39,6 +43,7 @@ impl<'a> Section<'a> {
         Self {
             title,
             summary: String::new(),
+            clock: None,
             open: false,
         }
     }
@@ -46,6 +51,15 @@ impl<'a> Section<'a> {
     /// What is set inside, in a few words: "Diagonal · 16 strips".
     pub fn summary(mut self, summary: impl Into<String>) -> Self {
         self.summary = summary.into();
+        self
+    }
+
+    /// A clock inside, on the head too: a small dial by the chevron, and what
+    /// it reads as the summary. In a group of [`Look::Line`] both go as the
+    /// section opens.
+    pub fn clock(mut self, cycle: Cycle<'a>) -> Self {
+        self.summary = format!("{} {}", cycle.name(), cycle.reads());
+        self.clock = Some(cycle);
         self
     }
 
@@ -241,8 +255,15 @@ pub(crate) fn head(
     let edge = if card { 12.0 } else { 0.0 };
     let (left, right) = (rect.left() + edge, rect.right() - edge);
     let sign = pos2(right - 7.0, rect.center().y);
-    let room = right - 14.0 - GAP - left;
+    let mut room = right - 14.0 - GAP - left;
     let painter = ui.painter();
+    if let Some(clock) = &section.clock {
+        // By the chevron, so it stands still whatever the summary reads.
+        let middle = pos2(left + room - cycle::SMALL / 2.0, rect.center().y);
+        let shown = if card { 1.0 } else { 1.0 - how };
+        clock.paint_ring(painter, middle, cycle::SMALL, shown);
+        room -= cycle::SMALL + 8.0;
+    }
     let title = FontId::new(13.0, FontFamily::Monospace);
     let summary = FontId::new(if card { 11.0 } else { 12.0 }, FontFamily::Proportional);
     if card && !section.summary.is_empty() {

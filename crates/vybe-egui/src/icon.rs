@@ -63,6 +63,7 @@ icons! {
     TURN = "\u{e2ea}";
     PLAY = "\u{e13c}";
     PAUSE = "\u{e12e}";
+    SKIP = "\u{e160}";
     CIRCLE = "\u{e076}";
     CIRCLE_DOT = "\u{e345}";
     DROPLETS = "\u{e0b5}";

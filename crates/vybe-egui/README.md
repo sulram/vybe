@@ -67,6 +67,7 @@ What is not in this table is egui's own, and wears the theme with no setup: `ui.
 | A label and its fields | `row::row`; `row::value` lines one field up at the right edge, `theme::VALUE` wide as a slider's box | Widths |
 | Several numbers that share a line | `row::cells` | Widths |
 | Parts of a panel that open and close | `section::Sections` | Sections |
+| What takes turns: which one runs, how much is left, what comes next | `cycle::Cycle`, as a `bar`, a `bar_with` its count and a button, or a `ring`; on the head of a section, `Section::clock` | Cycle |
 | A panel taller than its room | `widget::scroll` | Scroll |
 | Rows inside rows, renamed and dragged | `tree::Tree` | Tree |
 | A note over the window | `toast::show` | Toasts |

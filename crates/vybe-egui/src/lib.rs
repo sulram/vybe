@@ -9,10 +9,11 @@
 //!   of its own `egui::Context`.
 //! - [`Panel`] is the whole of it: the context, the renderer, and (with the
 //!   feature `winit`, on by default) the translation of a window's events.
-//! - `theme`, `icon`, `widget`, `row`, `section`, `tree`, `keys` and `toast` (with the
+//! - `theme`, `icon`, `widget`, `row`, `section`, `cycle`, `tree`, `keys` and `toast` (with the
 //!   feature `theme`, on by default) are the Tekne DS look, its icons, the
 //!   controls egui has no equivalent of, the rows of a panel that fit its
-//!   width, the sections of a panel that open and close, a tree that opens,
+//!   width, the sections of a panel that open and close, a clock of what takes
+//!   turns, a tree that opens,
 //!   closes and is arranged by dragging, and the notes over a window.
 //! - `window::run` (with the feature `winit`) is a whole window for a program
 //!   that is its interface and nothing else, and the windows it opens beside
@@ -26,6 +27,8 @@ use vybe_core::wgpu;
 
 pub use egui;
 
+#[cfg(feature = "theme")]
+pub mod cycle;
 #[cfg(feature = "theme")]
 pub mod floating;
 #[cfg(feature = "theme")]
