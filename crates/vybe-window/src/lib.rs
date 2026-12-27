@@ -6,6 +6,7 @@
 //! - [`Gpu`] and [`Pane`]: the device, and a window with the surface it shows.
 //!   A program that owns its loop, or has several windows, uses these.
 //! - [`screens`], [`place`] and [`cover`]: a window on a chosen screen, for a show.
+//! - [`attach_console`]: on Windows, the terminal of a program made for windows.
 //! - [`Setup`] and [`App`]: one window and its loop. The program says what a
 //!   frame holds and when it needs [another](Next); the loop asks for the frame,
 //!   presents it, and rests while nobody sees the window.
@@ -14,11 +15,13 @@
 //! as winit and wgpu make them. Both are re-exported, so a program rides the
 //! same version of each.
 
+mod console;
 mod pace;
 mod pane;
 mod run;
 mod screen;
 
+pub use console::attach_console;
 pub use pace::Next;
 pub use pane::{Error, Gpu, Pane, RETRY};
 pub use run::{App, Context, Frame, Setup};

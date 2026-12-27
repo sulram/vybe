@@ -74,6 +74,10 @@ A program with several windows, or with a loop of its own, uses `Gpu` and `Pane`
 
 `Gpu::new` takes a device the program asked for by itself.
 
+## A console on Windows
+
+A program with a window is built for windows on Windows, `#![cfg_attr(windows, windows_subsystem = "windows")]`, so a double click opens no console beside it. `attach_console`, first in `main`, attaches it to the terminal that started it, where what it prints shows, and says whether there was one: none means a double click. The terminal does not wait for such a program, so one that is mostly a command keeps its console.
+
 ## A show
 
 `screens` lists the screens by name, `place` puts a window on one, and `cover` fills it: on macOS where it stands, with no space of its own, so nothing slides and the program's other windows stay. Inside the loop, `Context::cover` does it after the call. The cursor is winit's: `window.set_cursor_visible(false)`.
