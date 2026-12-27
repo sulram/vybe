@@ -139,7 +139,21 @@ target = Path(
 )
 subprocess.run(["cargo", "build", "--release", *flags, "--target-dir", target], cwd=folder, check=True, env=build)
 binary = name + (".exe" if sys.platform == "win32" else "")
-if gstreamer and sys.platform == "win32":
+
+
+def libraries_apart():
+    """Whether the program's vybe-video points Windows at gstreamer/bin as it
+    starts, as its releases after 0.0.5 do. With an older one, or none, the
+    libraries go beside the program, where Windows finds them alone."""
+    found = json.loads(run("cargo", "metadata", "--format-version=1", *flags, cwd=folder, env=build))["packages"]
+    video = [Path(p["manifest_path"]).parent / "src/lib.rs" for p in found if p["name"] == "vybe-video"]
+    return any("gstreamer/bin" in source.read_text() for source in video if source.exists())
+
+
+apart = gstreamer and sys.platform == "win32" and libraries_apart()
+if gstreamer and sys.platform == "win32" and not apart:
+    print("GStreamer's libraries go beside the program: its vybe-video is from before gstreamer/bin")
+if apart:
     # Windows loads what a program asks for before it starts, from beside it
     # or the path. The program is linked again to load GStreamer's libraries
     # at their first use instead, by which time `vybe_video::use_bundled` has
@@ -300,12 +314,13 @@ def gstreamer_licences(copies):
 
 
 def bundle_gstreamer_windows():
-    """Copies GStreamer to the stage: the libraries in gstreamer/bin, the
-    plugins in gstreamer/plugins, and the runtime of Visual C++ beside the
-    program. Returns the copies, by the file each came from."""
-    libraries, plugins = stage / "gstreamer/bin", stage / "gstreamer/plugins"
-    libraries.mkdir(parents=True)
-    plugins.mkdir()
+    """Copies GStreamer to the stage: the libraries in gstreamer/bin, or
+    beside the program when its vybe-video is older, the plugins in
+    gstreamer/plugins, and the runtime of Visual C++ beside the program.
+    Returns the copies, by the file each came from."""
+    libraries, plugins = stage / ("gstreamer/bin" if apart else ""), stage / "gstreamer/plugins"
+    plugins.mkdir(parents=True)
+    libraries.mkdir(exist_ok=True)
     queue, copies = [program], {}
     for plugin in PLUGINS + SYSTEM_PLUGINS["win32"]:
         origin = root / f"lib/gstreamer-1.0/gst{plugin}.dll"
