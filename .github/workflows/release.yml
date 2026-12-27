@@ -1,7 +1,7 @@
 name: Release
 
-# Cut a release by pushing a tag:  git tag v0.0.2 && git push origin v0.0.2
-# (bump the Cargo.toml version first — the tag must match it.)
+# A tag makes a release: v0.0.2 for the version 0.0.2 of Cargo.toml, with its
+# section of CHANGELOG.md as the notes.
 on:
   push:
     tags:
@@ -43,6 +43,12 @@ jobs:
             exit 1
           fi
 
+      # Before the crates go out: a version there stays.
+      - name: Notes of the version
+        run: |
+          awk -v head="## ${GITHUB_REF_NAME#v} " 'index($0, "## ") == 1 { on = index($0, head) == 1; next } on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          grep -q . "$RUNNER_TEMP/notes.md" || { echo "::error::CHANGELOG.md has no section for $GITHUB_REF_NAME"; exit 1; }
+
       - name: Test
         run: cargo test --workspace --all-features
 
@@ -55,4 +61,4 @@ jobs:
       - name: GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --title "$GITHUB_REF_NAME"
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --notes-file "$RUNNER_TEMP/notes.md" --title "$GITHUB_REF_NAME"
