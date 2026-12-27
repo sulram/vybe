@@ -140,6 +140,9 @@ pub struct Pane {
     /// It was, for a picture that did not fit. Some systems say so of every
     /// picture: it is put right once for each size.
     mended: bool,
+    /// The window is shown by the next present: see
+    /// [`show_when_drawn`](Pane::show_when_drawn).
+    reveal: std::cell::Cell<bool>,
 }
 
 impl Pane {
@@ -179,6 +182,7 @@ impl Pane {
             open: false,
             stale: false,
             mended: false,
+            reveal: std::cell::Cell::new(false),
         };
         pane.resize(gpu, size);
         Ok(pane)
@@ -291,6 +295,25 @@ impl Pane {
     pub fn present(&self, gpu: &Gpu, picture: wgpu::SurfaceTexture) {
         self.window.pre_present_notify();
         gpu.queue.present(picture);
+        if self.reveal.take() {
+            self.window.set_visible(true);
+        }
+    }
+
+    /// Shows the window once its first picture is presented. A window made
+    /// with `with_visible(false)` and this shows its first picture and
+    /// nothing before it, where Windows would paint it white until then.
+    ///
+    /// Windows asks no picture of a hidden window: the loop draws the first
+    /// one by itself while [`hidden_until_drawn`](Pane::hidden_until_drawn).
+    pub fn show_when_drawn(&mut self) {
+        self.reveal.set(true);
+    }
+
+    /// The window waits for its first picture to be shown: the loop draws it
+    /// without waiting for `WindowEvent::RedrawRequested`.
+    pub fn hidden_until_drawn(&self) -> bool {
+        self.reveal.get()
     }
 }
 

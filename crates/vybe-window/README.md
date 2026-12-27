@@ -70,6 +70,7 @@ A program with several windows, or with a loop of its own, uses `Gpu` and `Pane`
 | `next` | the picture to draw on, or `None` while the window shows none. It puts right a surface that no longer fits, and makes another when it was lost |
 | `present` | shows the picture, after a submit |
 | `wait_for_screen` | one window of a loop waits for the screen, the others do not |
+| `show_when_drawn` | a window made with `with_visible(false)` appears with its first picture, not the white Windows paints before it. Windows asks no picture of a hidden window: draw the first while `hidden_until_drawn` |
 
 `Gpu::new` takes a device the program asked for by itself.
 

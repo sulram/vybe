@@ -330,12 +330,19 @@ where
         let Some(make) = self.make.take() else {
             return;
         };
+        // On Windows the window appears with its first picture, and not the
+        // white it is painted before it.
+        let visible = self.setup.window.visible;
+        let hidden = visible && cfg!(windows);
         let opened = event_loop
-            .create_window(self.setup.window.clone())
+            .create_window(self.setup.window.clone().with_visible(visible && !hidden))
             .map_err(Error::Window)
             .and_then(|window| Gpu::open(event_loop, Arc::new(window)));
         match opened {
-            Ok((gpu, pane)) => {
+            Ok((gpu, mut pane)) => {
+                if hidden {
+                    pane.show_when_drawn();
+                }
                 let mut cx = Context {
                     gpu,
                     pane,
@@ -393,6 +400,11 @@ where
         }
         open.app.turn(&mut open.cx);
         open.settle(event_loop);
+        // A hidden window is asked for no picture: its first is drawn here.
+        if open.cx.pane.hidden_until_drawn() {
+            open.frame();
+            open.settle(event_loop);
+        }
         let now = Instant::now();
         if open.cx.pace.take(now) {
             open.cx.redraw();

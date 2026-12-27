@@ -130,13 +130,29 @@ impl<F: FnMut(&mut egui::Ui)> App<F> {
             let at = match self.windows.iter().position(|window| window.id == id) {
                 Some(at) => at,
                 None => {
-                    let made = egui_winit::create_window(panel.ctx(), event_loop, &asked.builder);
+                    // On Windows the window appears with its first picture,
+                    // and not the white it is painted before it.
+                    let hidden = asked.builder.visible != Some(false) && cfg!(windows);
+                    let builder = match hidden {
+                        true => asked.builder.clone().with_visible(false),
+                        false => asked.builder.clone(),
+                    };
+                    let made = egui_winit::create_window(panel.ctx(), event_loop, &builder);
                     let Ok(window) = made.map(Arc::new) else {
                         continue;
                     };
-                    let Ok(pane) = Pane::new(gpu, window) else {
+                    let Ok(mut pane) = Pane::new(gpu, window) else {
                         continue;
                     };
+                    // The first window alone waits for the screen: where a
+                    // present holds the loop until the screen turns, as on
+                    // Windows, each window that waited would take a turn from
+                    // the others, and what one changes would reach the other
+                    // a frame late.
+                    pane.wait_for_screen(false);
+                    if hidden {
+                        pane.show_when_drawn();
+                    }
                     panel.attach(id, pane.window());
                     self.windows.push(Shown::new(id, pane));
                     self.windows.len() - 1
@@ -168,13 +184,19 @@ impl<F: FnMut(&mut egui::Ui)> ApplicationHandler for App<F> {
         }
         let attributes = Window::default_attributes()
             .with_title(&self.title)
-            .with_inner_size(winit::dpi::LogicalSize::new(self.size[0], self.size[1]));
+            .with_inner_size(winit::dpi::LogicalSize::new(self.size[0], self.size[1]))
+            // On Windows it appears with its first picture, not the white
+            // it is painted before it.
+            .with_visible(!cfg!(windows));
         let opened = event_loop
             .create_window(attributes)
             .map_err(Error::Window)
             .and_then(|window| Gpu::open(event_loop, Arc::new(window)));
         match opened {
-            Ok((gpu, pane)) => {
+            Ok((gpu, mut pane)) => {
+                if cfg!(windows) {
+                    pane.show_when_drawn();
+                }
                 let panel = Panel::new(&gpu.device, pane.format(), pane.window());
                 // A viewport is a window of the system, not one drawn in this.
                 panel.ctx().set_embed_viewports(false);
@@ -226,6 +248,15 @@ impl<F: FnMut(&mut egui::Ui)> ApplicationHandler for App<F> {
         if self.shared.as_ref().is_some_and(|s| s.gpu.is_lost()) {
             self.failed = Some(Error::Lost);
             event_loop.exit();
+        }
+        // A hidden window is asked for no picture: its first is drawn here.
+        while let Some(at) = (self.windows.iter()).position(|w| w.pane.hidden_until_drawn()) {
+            let drawn = self.windows[at].id;
+            match self.frame(at) {
+                Some(shown) => self.arrange(event_loop, drawn, shown),
+                // Minimised or out of sight: it is tried again on its watch.
+                None => break,
+            }
         }
         let next = self.windows.iter().filter_map(|window| window.next).min();
         event_loop.set_control_flow(next.map_or(ControlFlow::Wait, ControlFlow::WaitUntil));
