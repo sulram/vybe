@@ -406,6 +406,12 @@ if sys.platform == "win32":
     # what it carries. It is copied over what the folder holds, file by
     # file, so a person's settings and media beside the program stay.
     app = (ask.out or target / "package") / config["productName"]
+    # The runtime of Visual C++ the program asks for, which a fresh Windows
+    # lacks, goes beside it whether GStreamer does or not.
+    system = Path(os.environ.get("SystemRoot", "C:/Windows")) / "System32"
+    for asked in imports(program):
+        if RUNTIME.fullmatch(asked) and (system / asked).exists() and not (stage / asked).exists():
+            shutil.copyfile(system / asked, stage / asked)
     shutil.copytree(stage, app, dirs_exist_ok=True)
     for extra in resources:
         source, place = Path(extra["src"]), app / extra["target"]
