@@ -7,7 +7,7 @@
 //! Zero cost when the feature is off; never compiled into default builds.
 
 use vybe_core::wgpu;
-use vybe_egui::{Panel as Egui, egui, floating::floating, icon, theme, widget};
+use vybe_egui::{Panel as Egui, egui, floating::Floating, icon, theme, widget};
 use winit::window::Window;
 
 use crate::gpu::{Overlay, OverlayFrame};
@@ -38,7 +38,7 @@ impl Overlay for Panel {
 /// full-viewport layer; we only float a small window on top of it.
 fn tunes_ui(root: &mut egui::Ui) {
     let ctx = root.ctx().clone();
-    floating(&ctx, "tunes", [12.0, 12.0], 320.0, |ui| {
+    Floating::new("tunes").show(&ctx, |ui| {
         let mut changed = false;
         tune::edit(|entries| {
             // The sliders start on one line, after the longest name.

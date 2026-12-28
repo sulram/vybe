@@ -52,7 +52,7 @@ struct App<F> {
 /// draws when an event comes or egui asks, so a still window costs nothing. On
 /// macOS, `Quit` in the menu ends the process before this returns.
 ///
-/// In a browser, by `cargo web`, it fills the page and never returns, and the other windows of the
+/// In a browser it fills the page and never returns, and the other windows of the
 /// program are drawn inside this one.
 pub fn run(title: &str, size: [f32; 2], ui: impl FnMut(&mut egui::Ui)) -> Result<(), Error> {
     let mut app = App {
