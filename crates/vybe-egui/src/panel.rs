@@ -93,6 +93,18 @@ impl Panel {
             let info = input.egui_input_mut().viewports.entry(id).or_default();
             info.events.push(egui::ViewportEvent::Close);
         }
+        // A browser names each finger as a device of its own, and egui sees a pinch
+        // only in two fingers of the same one.
+        #[cfg(target_arch = "wasm32")]
+        if let winit::event::WindowEvent::Touch(touch) = event {
+            let device_id = winit::event::DeviceId::dummy();
+            let touch = winit::event::Touch {
+                device_id,
+                ..*touch
+            };
+            let event = winit::event::WindowEvent::Touch(touch);
+            return input.on_window_event(window, &event).consumed;
+        }
         input.on_window_event(window, event).consumed
     }
 

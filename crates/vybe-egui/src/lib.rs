@@ -257,24 +257,23 @@ impl Renderer {
         // Concatenate every mesh into one vertex/index buffer.
         let mut vertex_bytes: Vec<u8> = Vec::new();
         let mut index_bytes: Vec<u8> = Vec::new();
-        let mut draws = Vec::new(); // (texture, index range, base vertex, clip)
-        let mut base_vertex = 0i32;
+        let mut draws = Vec::new(); // (texture, index range, where its vertices begin, clip)
         let mut index_start = 0u32;
         for prim in primitives {
             let egui::epaint::Primitive::Mesh(mesh) = &prim.primitive else {
                 continue;
             };
+            let vertices_at = vertex_bytes.len() as u64;
             vertex_bytes.extend_from_slice(bytemuck::cast_slice(&mesh.vertices));
             index_bytes.extend_from_slice(bytemuck::cast_slice(&mesh.indices));
             let count = mesh.indices.len() as u32;
             draws.push((
                 mesh.texture_id,
                 index_start..index_start + count,
-                base_vertex,
+                vertices_at,
                 prim.clip_rect,
             ));
             index_start += count;
-            base_vertex += mesh.vertices.len() as i32;
         }
 
         if !draws.is_empty() {
@@ -304,10 +303,9 @@ impl Renderer {
             });
             pass.set_pipeline(&self.pipeline);
             pass.set_bind_group(0, &self.uniform_bg, &[]);
-            pass.set_vertex_buffer(0, self.vertices.buffer.slice(..));
             pass.set_index_buffer(self.indices.buffer.slice(..), wgpu::IndexFormat::Uint32);
 
-            for (tex_id, range, base, clip) in draws {
+            for (tex_id, range, vertices_at, clip) in draws {
                 let Some((_, bind_group)) = self.textures.get(&tex_id) else {
                     continue;
                 };
@@ -316,12 +314,14 @@ impl Renderer {
                 let y = ((clip.min.y * ppp).round() as u32).min(size_px[1]);
                 let w = ((clip.width() * ppp).round() as u32).min(size_px[0] - x);
                 let h = ((clip.height() * ppp).round() as u32).min(size_px[1] - y);
-                if w == 0 || h == 0 {
+                if w == 0 || h == 0 || range.is_empty() {
                     continue;
                 }
                 pass.set_scissor_rect(x, y, w, h);
                 pass.set_bind_group(1, bind_group, &[]);
-                pass.draw_indexed(range, base, 0..1);
+                // The buffer begins at the mesh: WebGL2 has no base vertex to draw from.
+                pass.set_vertex_buffer(0, self.vertices.buffer.slice(vertices_at..));
+                pass.draw_indexed(range, 0, 0..1);
             }
         }
 
