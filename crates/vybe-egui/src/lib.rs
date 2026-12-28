@@ -29,6 +29,8 @@ use vybe_core::wgpu;
 pub use egui;
 
 #[cfg(feature = "theme")]
+pub mod about;
+#[cfg(feature = "theme")]
 pub mod cycle;
 #[cfg(feature = "theme")]
 pub mod floating;
