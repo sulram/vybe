@@ -2,9 +2,9 @@
 
 Creative coding in a few lines: chains of shapes, feedback, layers and particles in Rust, and `.vy`, a small language for a piece with scenes and sensors.
 
-![A river of blue, violet and pink light, flowing around two dark stones](https://raw.githubusercontent.com/sulram/vybe/main/docs/images/river.jpg)
+![A cone of black and white rings that comes out of the page and leans to one side](https://raw.githubusercontent.com/sulram/vybe/main/docs/images/cone.png)
 
-That is [`particles_river`](https://github.com/sulram/vybe/blob/main/crates/vybe-sketch/examples/particles_river.rs): three clouds of particles, two stones, and one loop that remembers.
+That is [`layers_cone`](https://github.com/sulram/vybe/blob/main/crates/vybe-sketch/examples/layers_cone.rs): 120 flat discs, one over the other, each a little behind the next.
 
 ## A sketch
 

@@ -2,27 +2,28 @@
 
 ## Creative Coding Engine
 
-![A river of blue, violet and pink light, flowing around two dark stones](https://raw.githubusercontent.com/sulram/vybe/main/docs/images/river.jpg)
+![A cone of black and white rings that comes out of the page and leans to one side](https://raw.githubusercontent.com/sulram/vybe/main/docs/images/cone.png)
 
-Three clouds of particles, two stones, one loop that remembers
-([`particles_river`](https://github.com/sulram/vybe/blob/main/crates/vybe-sketch/examples/particles_river.rs)):
+It is flat: 120 discs, one over the other, each a little behind the next
+([`layers_cone`](https://github.com/sulram/vybe/blob/main/crates/vybe-sketch/examples/layers_cone.rs)):
 
 ```rust
 use vybe::sketch::*;
 
 fn main() {
-    let river = [(195.0, 0.6), (265.0, 0.5), (335.0, 0.4)].map(|(hue, wind)| {
-        particles(3_000)
-            .gravity(wind, 0.0)
-            .repel((-0.35, 0.06), 0.7)
-            .repel((0.35, -0.08), 0.6)
-            .hue(hue)
+    let discs = (0..120).map(|i| {
+        let t = i as f32 / 120.0; // from the tip to the rim
+        circle(0.015 + 1.35 * t)
+            .gray((i % 2) as f32) // black, white, black…
+            .wave(Wave {
+                amp: 0.36 * (1.0 - t).powi(2), // the tip goes far, the rim stays
+                x: 0.05,
+                y: 0.10,
+                phase: -0.9 * t, // each a little behind
+                ..Default::default()
+            })
     });
-    layers(river)
-        .blend(Blend::Add)
-        .render()
-        .feedback(Swirl { decay: 0.12, angle: 0.0, scale: 1.0 })
-        .show();
+    layers(discs).show();
 }
 ```
 
