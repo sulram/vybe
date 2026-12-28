@@ -48,6 +48,8 @@ pub mod scope;
 #[cfg(feature = "theme")]
 pub mod section;
 #[cfg(feature = "theme")]
+pub mod text_area;
+#[cfg(feature = "theme")]
 pub mod theme;
 #[cfg(feature = "theme")]
 pub mod toast;
