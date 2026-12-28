@@ -15,8 +15,7 @@ docs/PACKAGING.md. What the application is stands in the program's Cargo.toml:
 
 cargo-packager takes what it is given, signs it and wraps it. This gives it
 the program, the licence texts and, when asked, GStreamer: the plugins the
-videos use and every library they need, with their paths turned to the copy
-inside. In the program, `vybe_video::use_bundled` points GStreamer there.
+videos use and every library they need, found in the copy inside. In the program, `vybe_video::use_bundled` points GStreamer there.
 """
 
 import argparse
@@ -38,14 +37,13 @@ isomp4 playback typefindfunctions videoconvertscale videofilter videoparsersbad
 volume
 """.split()
 SYSTEM_PLUGINS = {
-    # VideoToolbox and AudioToolbox decode everything. `libav` stays out:
-    # Homebrew's brings ffmpeg, x264 and x265, under the GPL.
+    # VideoToolbox and AudioToolbox decode everything, with no `libav`.
     "darwin": ["applemedia", "osxaudio"],
     # Direct3D 11 decodes the video; `libav`, of an ffmpeg under the LGPL in
     # GStreamer's own build, decodes AAC and ProRes, which Windows does not.
     "win32": ["d3d11", "wasapi2", "libav"],
 }
-GPL = re.compile(r"lib(x264|x265|avcodec|avformat|avfilter|avutil|postproc|swscale)\b")
+GPL = re.compile(r"(lib)?(x264|x265|postproc)")
 
 ask = argparse.ArgumentParser()
 ask.add_argument("folder", type=Path, nargs="?", default=Path())
@@ -113,26 +111,40 @@ gstreamer = ours.get("gstreamer", False) and not ask.no_gstreamer
 
 
 def gstreamer_root():
-    """Where GStreamer's own installer for Windows put it, for this user or
-    for all, or None."""
-    places = [
-        os.environ.get("GSTREAMER_1_0_ROOT_MSVC_X86_64"),
-        Path(os.environ.get("LOCALAPPDATA", "")) / "Programs/gstreamer/1.0/msvc_x86_64",
-        Path(os.environ.get("ProgramFiles", "")) / "gstreamer/1.0/msvc_x86_64",
-        "C:/gstreamer/1.0/msvc_x86_64",
-    ]
-    return next((Path(p) for p in places if p and (Path(p) / "bin/gstreamer-1.0-0.dll").exists()), None)
+    """Where GStreamer's own installer put it, for this user or for all, or
+    None. It is the one an application carries: built for old systems, and
+    with the licence of each part beside it."""
+    if sys.platform == "win32":
+        places = [
+            os.environ.get("GSTREAMER_1_0_ROOT_MSVC_X86_64"),
+            Path(os.environ.get("LOCALAPPDATA", "")) / "Programs/gstreamer/1.0/msvc_x86_64",
+            Path(os.environ.get("ProgramFiles", "")) / "gstreamer/1.0/msvc_x86_64",
+            "C:/gstreamer/1.0/msvc_x86_64",
+        ]
+        library = "bin/gstreamer-1.0-0.dll"
+    else:
+        framework = "Library/Frameworks/GStreamer.framework/Versions/1.0"
+        places = [Path.home() / framework, Path("/") / framework]
+        library = "lib/libgstreamer-1.0.0.dylib"
+    return next((Path(p) for p in places if p and (Path(p) / library).exists()), None)
 
 
 build = dict(os.environ)
-root = gstreamer_root() if sys.platform == "win32" else None
+root = gstreamer_root() if gstreamer or sys.platform == "win32" else None
 if root:
     # The build finds GStreamer through its pkg-config, which the installer
-    # carries, and the program finds its libraries on the path.
-    build["PATH"] = f"{root / 'bin'}{os.pathsep}{build.get('PATH', '')}"
-    build["PKG_CONFIG_PATH"] = str(root / "lib/pkgconfig")
-if gstreamer and sys.platform == "win32" and not root:
-    sys.exit("GStreamer is not installed: winget install gstreamerproject.gstreamer, or pass --no-gstreamer")
+    # carries, and on Windows the program finds its libraries on the path.
+    if sys.platform == "win32":
+        build["PATH"] = f"{root / 'bin'}{os.pathsep}{build.get('PATH', '')}"
+        build["PKG_CONFIG_PATH"] = str(root / "lib/pkgconfig")
+    else:
+        # This one alone: Homebrew's asks for the macOS it was built on.
+        build["PKG_CONFIG_LIBDIR"] = str(root / "lib/pkgconfig")
+        build.pop("PKG_CONFIG_PATH", None)
+if gstreamer and not root:
+    how = ("winget install gstreamerproject.gstreamer" if sys.platform == "win32" else
+           "the runtime and the development packages of https://gstreamer.freedesktop.org/download/")
+    sys.exit(f"GStreamer's own build is not installed: {how}, or pass --no-gstreamer")
 
 target = Path(
     json.loads(run("cargo", "metadata", "--no-deps", "--format-version=1", cwd=folder))["target_directory"]
@@ -184,78 +196,56 @@ def needs(file):
 
 def bundle_gstreamer():
     """Copies GStreamer to the stage. Returns the oldest macOS it runs on."""
-    brew = Path(run("brew", "--prefix").strip())
     libraries, plugins = stage / "gstreamer/lib", stage / "gstreamer/plugins"
     libraries.mkdir(parents=True)
     plugins.mkdir()
+    # The installer's libraries are for both processors: the application
+    # takes the half of its own.
+    processor = run("lipo", "-archs", program).strip()
 
-    def real(asked, origin):
-        """The file behind a name, or None for the system's."""
-        if asked.startswith(("/usr/lib/", "/System/")):
-            return None
-        last = asked.rsplit("/", 1)[-1]
-        places = [origin.parent / last, brew / "lib" / last] if asked[0] == "@" else [Path(asked)]
-        for place in places:
-            if place.exists():
-                return place.resolve()
-        sys.exit(f"{origin}: {asked} not found")
-
-    # Each copy, with the file it came from.
-    queue, origins, system = [(program, program)], {}, (0, 0)
-    for plugin in PLUGINS + SYSTEM_PLUGINS["darwin"]:
-        origin = (brew / f"lib/gstreamer-1.0/libgst{plugin}.dylib").resolve(strict=True)
-        copy = plugins / f"libgst{plugin}.dylib"
-        shutil.copyfile(origin, copy)
-        queue.append((copy, origin))
-    done = []
-    while queue:
-        copy, origin = queue.pop()
+    def take(origin, copy):
+        if len(run("lipo", "-archs", origin).split()) > 1:
+            run("lipo", origin, "-thin", processor, "-output", copy)
+        else:
+            shutil.copyfile(origin, copy)
         copy.chmod(0o755)
-        changes = []
-        for asked in needs(origin):
-            file = real(asked, origin)
-            if file is None or file == origin:
+        copies[origin] = copy
+        queue.append(copy)
+
+    queue, copies, system = [program], {}, (0, 0)
+    for plugin in PLUGINS + SYSTEM_PLUGINS["darwin"]:
+        origin = root / f"lib/gstreamer-1.0/libgst{plugin}.dylib"
+        if not origin.exists():
+            sys.exit(f"{origin} is not installed")
+        take(origin, plugins / origin.name)
+    while queue:
+        copy = queue.pop()
+        for asked in needs(copy):
+            last = asked.rsplit("/", 1)[-1]
+            if asked.startswith(("/usr/lib/", "/System/")) or last == copy.name:
                 continue
-            if GPL.search(file.name):
-                sys.exit(f"{origin.name} asks for {file.name}, which is under the GPL")
-            if origins.setdefault(file.name, file) != file:
-                sys.exit(f"two libraries named {file.name}")
-            if not (libraries / file.name).exists():
-                shutil.copyfile(file, libraries / file.name)
-                queue.append((libraries / file.name, file))
-            changes += ["-change", asked, f"@executable_path/../Resources/gstreamer/lib/{file.name}"]
-        if copy != program:
-            changes += ["-id", f"@rpath/{copy.name}"]
+            origin = (root / "lib" / last).resolve()
+            if not asked.startswith("@rpath/") or not origin.exists():
+                sys.exit(f"{copy.name} asks for {asked}, which is not GStreamer's own build")
+            if GPL.match(last):
+                sys.exit(f"{copy.name} asks for {last}, which is under the GPL")
+            if origin not in copies:
+                take(origin, libraries / last)
         lines = run("otool", "-l", copy).splitlines()
         for i, line in enumerate(lines):
-            if "cmd LC_RPATH" in line:
-                changes += ["-delete_rpath", lines[i + 2].split("path ", 1)[1].split(" (")[0]]
-            if found := re.search(r"\bminos (\d+)\.(\d+)", line):
+            # `minos` in a new file, `version` after its own command in an old one.
+            oldest = lines[i + 2] if "cmd LC_VERSION_MIN_MACOSX" in line else line if " minos " in line else ""
+            if found := re.search(r"(\d+)\.(\d+)", oldest):
                 system = max(system, (int(found[1]), int(found[2])))
-        if changes:
-            run("install_name_tool", *changes, copy)
-        done.append((copy, origin))
-
-    for copy, _ in done:
-        if left := [n for n in needs(copy)[copy != program :] if str(brew) in n]:
-            sys.exit(f"{copy.name} still asks Homebrew for {left}")
-        # Changing the paths broke the signature, and an unsigned one is not
-        # loaded: signed for this machine, until the packager signs it.
-        run("codesign", "--force", "--sign", "-", copy)
-
-    # The licences of what was copied, from the folder Homebrew keeps each in.
-    kegs = sorted({o.relative_to(brew / "Cellar").parts[:2] for c, o in done if c != program})
-    with licences.open("a") as out:
-        for keg in kegs:
-            texts = [f for f in sorted((brew / "Cellar" / Path(*keg)).iterdir())
-                     if f.is_file() and re.match(r"(licen[cs]e|copying|copyright|l?gpl|mit|bsd)\b", f.name, re.I)]
-            if not texts:
-                sys.exit(f"{keg[0]} ships no licence text")
-            for text in texts:
-                out.write(f"\n{'=' * 78}\n{keg[0]} {keg[1]}: {text.name}\n{'=' * 78}\n\n")
-                out.write(text.read_text(errors="replace"))
-    size = sum(c.stat().st_size for c, _ in done if c != program) / 1e6
-    print(f"GStreamer inside: {len(done) - 1} files, {size:.0f} MB, macOS {system[0]}.{system[1]} or later")
+            if copy == program and "cmd LC_RPATH" in line:
+                run("install_name_tool", "-delete_rpath", lines[i + 2].split("path ", 1)[1].split(" (")[0], copy)
+    # Every library asks for the others at @rpath, a folder that the program
+    # names for all of them. Naming it broke the program's signature.
+    run("install_name_tool", "-add_rpath", "@executable_path/../Resources/gstreamer/lib", program)
+    run("codesign", "--force", "--sign", "-", program)
+    gstreamer_licences(copies)
+    size = sum(c.stat().st_size for c in copies.values()) / 1e6
+    print(f"GStreamer inside: {len(copies)} files, {size:.0f} MB, macOS {system[0]}.{system[1]} or later")
     return system
 
 
@@ -266,22 +256,23 @@ RECIPES = [
     (r"gst(app|audio|video|pbutils|tag|riff|rtp|rtsp|sdp|fft|allocators|gl)-", "gst-plugins-base-1.0"),
     (r"gst", "gst-plugins-bad-1.0"),
     (r"(glib|gobject|gmodule|gio|gthread)-", "glib"),
-    (r"intl-", "proxy-libintl"),
-    (r"ffi-", "libffi"),
+    (r"intl", "proxy-libintl"),
+    (r"ffi", "libffi"),
     (r"pcre2-", "pcre2"),
-    (r"z-", "zlib"),
+    (r"z[-.]", "zlib"),
     (r"orc-", "orc"),
     (r"(av|sw)\w+-", "ffmpeg"),
     (r"bz2", "bzip2"),
     (r"iconv", "libiconv"),
+    (r"MoltenVK", "moltenvk"),
 ]
 # The module each plugin comes from, when the installer keeps no folder of
 # its own for it: all are under the LGPL, whose text is the core's.
 MODULES = {
     "gstreamer-1.0": ["coreelements"],
     "gst-plugins-base-1.0": "app audioconvert audioresample playback typefindfunctions videoconvertscale volume".split(),
-    "gst-plugins-good-1.0": "audioparsers autodetect deinterlace isomp4 videofilter".split(),
-    "gst-plugins-bad-1.0": "videoparsersbad d3d11 wasapi2".split(),
+    "gst-plugins-good-1.0": "audioparsers autodetect deinterlace isomp4 osxaudio videofilter".split(),
+    "gst-plugins-bad-1.0": "applemedia videoparsersbad d3d11 wasapi2".split(),
     "gst-libav-1.0": ["libav"],
 }
 
@@ -294,11 +285,12 @@ def gstreamer_licences(copies):
     for origin in copies:
         if RUNTIME.fullmatch(origin.name):
             continue
+        name = origin.name.removeprefix("lib")
         if origin.parent.name == "gstreamer-1.0":
-            plugin = origin.stem.removeprefix("gst")
+            plugin = name.removeprefix("gst").rsplit(".", 1)[0]
             recipe = next((m for m, ps in MODULES.items() if plugin in ps), None)
         else:
-            recipe = next((r for start, r in RECIPES if re.match(start, origin.name, re.I)), None)
+            recipe = next((r for start, r in RECIPES if re.match(start, name, re.I)), None)
         if recipe is None:
             sys.exit(f"{origin.name}: say in RECIPES or MODULES which licence it comes under")
         whose.setdefault(recipe, []).append(origin.name)
@@ -344,7 +336,7 @@ def bundle_gstreamer_windows():
             queue.append(origin)
     for origin, copy in copies.items():
         name = origin.name.lower()
-        if re.match(r"(lib)?(x264|x265|postproc)", name):
+        if GPL.match(name):
             sys.exit(f"{origin.name} is under the GPL")
         # GStreamer's ffmpeg is built under the LGPL; one that is not says
         # so in the configuration each of its libraries carries.
@@ -363,7 +355,6 @@ if gstreamer and sys.platform == "win32":
 elif gstreamer:
     system = bundle_gstreamer()
     resources.append({"src": str(stage / "gstreamer"), "target": "gstreamer"})
-    # Homebrew builds for the system it is on, so the application asks for it.
     asked = tuple(int(n) for n in macos.get("minimumSystemVersion", "0.0").split("."))
     macos["minimumSystemVersion"] = "{}.{}".format(*max(asked, system))
 

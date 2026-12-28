@@ -111,10 +111,12 @@ A crate that brings such a thing declares it the same way, for every program on 
 
 ## GStreamer inside
 
-- The script copies the plugins listed in its `PLUGINS` and every library they ask for, 18 MB, and turns their paths to the copy. They play H.264, HEVC, AAC and ProRes from MP4 and MOV. A format that does not play asks for one more plugin in the list.
-- On macOS `libav` stays out: Homebrew's brings ffmpeg, x264 and x265 under the GPL. The script stops if a library asks for one of them.
-- Homebrew builds for the macOS it runs on, so the application asks for that version or a later one, and for the same processor. The script prints which.
-- The test of a bundle is to play a video with Homebrew out of reach: `sandbox-exec` with a profile that denies `/opt/homebrew`.
+- The script copies the plugins listed in its `PLUGINS` and every library they ask for, 28 MB on macOS, found in the copy inside. They play H.264, HEVC, AAC and ProRes from MP4 and MOV. A format that does not play asks for one more plugin in the list.
+- What goes inside is GStreamer's own build, which runs on old systems and keeps the licence of each part in `share/licenses/`. On macOS it is the runtime and the development packages of [its download page](https://gstreamer.freedesktop.org/download/), found in `/Library/Frameworks` or in `~/Library/Frameworks`; the program is built against it, whatever GStreamer the machine has to develop with.
+- The application takes the half of each library for its own processor and asks for the oldest macOS all of them run on, which the script prints.
+- On macOS `libav` stays out, since the system decodes everything. The script stops if a library asks for one under the GPL.
+- The licences come by the table in the script that says which folder each library comes from: a new library stops the script until it has its line.
+- The test of a bundle is to play a video with every other GStreamer out of reach: `sandbox-exec` with a profile that denies `/opt/homebrew` and `~/Library/Frameworks`.
 
 ## Signing
 
@@ -136,5 +138,4 @@ GStreamer comes from its own installer, `winget install gstreamerproject.gstream
 | `gstreamer/plugins/` | the plugins: those of macOS with `d3d11`, `wasapi2` and `libav` in place of `applemedia` and `osxaudio` |
 
 - Direct3D 11 decodes H.264, HEVC, VP9 and AV1 on the GPU; `libav` decodes AAC and ProRes, which Windows does not. Its ffmpeg is built under the LGPL in GStreamer's installer, and the script stops at one whose configuration says `--enable-gpl` or `--enable-nonfree`, and at `x264` and `x265`.
-- The licences come from `share/licenses/` of the installation, by the table in the script that says which folder each library comes from: a new library stops the script until it has its line.
 - The test of a folder is to play a video from a terminal whose `PATH` holds no GStreamer: the installer puts it on none.
