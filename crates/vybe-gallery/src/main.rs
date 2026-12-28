@@ -102,7 +102,9 @@ struct Gallery {
     at: Option<String>,
     showcase: Showcase,
     audio: Audio,
+    /// Of its own page, with the parts in sight, and of the showcase.
     meter: Meter,
+    river: Meter,
     enabled: bool,
     name: String,
     number: f64,
@@ -191,13 +193,15 @@ impl Gallery {
         let used = used();
         let mut meter = Meter::default();
         (meter.on, meter.open) = (true, true);
-        meter.note = "the gallery".into();
+        let mut river = Meter::default();
+        river.on = true;
         Self {
             page: Page::Showcase,
             at: None,
             showcase: Showcase::new(),
             audio: Audio::new(),
             meter,
+            river,
             enabled: true,
             name: "left".to_string(),
             number: -3.268,
@@ -279,7 +283,11 @@ impl Gallery {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui) {
-        self.meter.begin();
+        match self.page {
+            Page::Meter => self.meter.begin(),
+            Page::Showcase => self.river.begin(),
+            _ => {}
+        }
         let margin = |x| egui::Margin::symmetric(x, 0);
         let side = egui::Frame::side_top_panel(ui.style()).inner_margin(margin(theme::SIDE / 2));
         let page = egui::Frame::central_panel(ui.style()).inner_margin(margin(theme::SIDE));
@@ -303,7 +311,8 @@ impl Gallery {
         if self.page == Page::Showcase {
             let frame = egui::Frame::NONE;
             let central = egui::CentralPanel::default().frame(frame);
-            let (corner, toast) = central.show(ui, |ui| self.showcase.show(ui)).inner;
+            let shown = central.show(ui, |ui| self.showcase.show(ui, &mut self.river));
+            let (corner, toast) = shown.inner;
             self.toasts.extend(toast);
             self.show_toasts(ui.ctx(), corner, 290.0);
             return;
@@ -482,21 +491,8 @@ impl Gallery {
             "Meter",
             "The pictures of a second: a late one is a dent in the line. A click opens the parts.",
         );
-        ui.set_max_width(300.0);
-        ui.checkbox(&mut self.meter.on, "On");
-        ui.add_space(12.0);
-        self.meter.done("pages");
-        // A piece of a program, with the meter over its corner.
-        let program = ui.scope(|ui| {
-            ui.spacing_mut().item_spacing.y = 8.0;
-            ui.label("It stands over the program it measures, in a corner of it. A click on it is the meter's, and its cross closes it.");
-            for name in ["New", "Open", "Save as", "Export", "Settings", "Close"] {
-                let size = [ui.available_width(), ui.spacing().interact_size.y];
-                let _ = ui.add_sized(size, egui::Button::new(name));
-            }
-        });
-        let corner = program.response.rect.right_top() + egui::vec2(-80.0, 24.0);
-        self.meter.show(ui, corner);
+        self.meter.done("page");
+        meter(ui, &mut self.meter, ui.next_widget_position());
         self.meter.done("meter");
     }
 
@@ -1687,6 +1683,19 @@ fn letters(ui: &mut egui::Ui) {
         });
 }
 
+/// The meter with its corner there, or the button that brings it back.
+fn meter(ui: &mut egui::Ui, meter: &mut Meter, corner: egui::Pos2) {
+    if meter.show(ui, corner).is_some() {
+        return;
+    }
+    let place = egui::Rect::from_min_size(corner, egui::Vec2::splat(32.0));
+    let button = IconButton::new(icon::GAUGE).side(32.0).says("Performance");
+    let button = floating::over(ui, "performance", place, |ui| ui.put(place, button));
+    if Hint::new("Performance").over(button).clicked() {
+        meter.on = true;
+    }
+}
+
 /// A picture of each page, at two pixels a point.
 fn pictures(folder: &std::path::Path) -> Result<(), String> {
     std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
@@ -1701,12 +1710,27 @@ fn pictures(folder: &std::path::Path) -> Result<(), String> {
         gallery.page = page;
         gallery.second.lock().unwrap().panel = page == Page::Windows;
         match page {
-            Page::Showcase => gallery.toasts.push(gallery.showcase.copied()),
+            Page::Showcase => {
+                gallery.toasts.push(gallery.showcase.copied());
+                gallery.showcase.rewind(2.0);
+            }
             Page::Toasts => gallery.say_all(),
             _ => {}
         }
-        // egui measures in the first frames and settles in the last.
-        for frame in 0..4 {
+        // egui measures in the first frames and settles in the last. A meter has its line
+        // after two seconds, at the pace of a screen.
+        let measured = matches!(page, Page::Showcase | Page::Meter);
+        let (frames, pace) = if measured {
+            (130, 1.0 / 60.0)
+        } else {
+            (4, 1.0)
+        };
+        let start = std::time::Instant::now();
+        for frame in 0..frames {
+            if measured {
+                let due = std::time::Duration::from_secs_f64(f64::from(frame) * pace);
+                std::thread::sleep(due.saturating_sub(start.elapsed()));
+            }
             // The scale is there from the second frame, and with it the middle.
             gallery.help = page == Page::Keys && frame > 0;
             let mut encoder =
@@ -1714,7 +1738,7 @@ fn pictures(folder: &std::path::Path) -> Result<(), String> {
             let input = egui::RawInput {
                 screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, SIZE.into())),
                 // Far enough apart for what fades in to be there.
-                time: Some(f64::from(frame)),
+                time: Some(f64::from(frame) * pace),
                 ..Default::default()
             };
             panel.frame_raw(

@@ -2,6 +2,7 @@
 //! they all change. Everything on it is a control of the crate, and nothing is
 //! there for show: the river flows, a stone is dragged, an eye hides.
 
+use vybe_egui::meter::Meter;
 use vybe_egui::row::value;
 use vybe_egui::section::{self, Section, Sections};
 use vybe_egui::toast::{Toast, Tone};
@@ -185,7 +186,7 @@ impl Showcase {
 
     /// Draws the page. Returns where a toast stands, over the picture, and one
     /// to say, if there is.
-    pub fn show(&mut self, ui: &mut egui::Ui) -> (Pos2, Option<Toast>) {
+    pub fn show(&mut self, ui: &mut egui::Ui, meter: &mut Meter) -> (Pos2, Option<Toast>) {
         // A control reached by the keyboard takes the key for itself.
         let free = ui.memory(|memory| memory.focused().is_none());
         if free && ui.input(|input| input.key_pressed(egui::Key::Space)) {
@@ -209,8 +210,15 @@ impl Showcase {
         side(egui::Panel::right("river settings"), 276.0)
             .frame(panel)
             .show(ui, |ui| scroll(ui, |ui| self.settings(ui)));
+        meter.done("panels");
         let picture = egui::CentralPanel::default().frame(egui::Frame::NONE);
-        let rect = picture.show(ui, |ui| self.picture(ui)).inner;
+        let picture = picture.show(ui, |ui| {
+            let rect = self.picture(ui);
+            meter.done("river");
+            crate::meter(ui, meter, rect.min + vec2(12.0, 12.0));
+            rect
+        });
+        let rect = picture.inner;
         (rect.right_bottom() - vec2(16.0, 10.0), toast)
     }
 
@@ -263,6 +271,11 @@ impl Showcase {
     /// The toast of the button, for the picture of the page.
     pub fn copied(&self) -> Toast {
         copied(self.says())
+    }
+
+    /// So many seconds back, for a picture taken after them.
+    pub fn rewind(&mut self, seconds: f32) {
+        self.water.time -= seconds * self.wind * 2.0;
     }
 
     fn tree(&mut self, ui: &mut egui::Ui) {
