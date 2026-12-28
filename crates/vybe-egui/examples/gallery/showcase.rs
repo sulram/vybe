@@ -197,15 +197,16 @@ impl Showcase {
         }
         let panel = egui::Frame::new()
             .fill(theme::SURFACE)
-            .inner_margin(egui::Margin::symmetric(12, 10));
-        let bar = panel.inner_margin(egui::Margin::symmetric(12, 0));
+            .inner_margin(egui::Margin::symmetric(theme::SIDE, 10));
+        let bar = panel.inner_margin(egui::Margin::symmetric(theme::SIDE, 0));
         let bar = egui::Panel::top("river bar").frame(bar);
         let toast = bar.show(ui, |ui| self.bar(ui)).inner;
         let side = |panel: egui::Panel, width| panel.exact_size(width).resizable(false);
+        let rows = panel.inner_margin(egui::Margin::symmetric(theme::SIDE / 2, 10));
         side(egui::Panel::left("river tree"), 176.0)
-            .frame(panel)
+            .frame(rows)
             .show(ui, |ui| self.tree(ui));
-        side(egui::Panel::right("river settings"), 268.0)
+        side(egui::Panel::right("river settings"), 276.0)
             .frame(panel)
             .show(ui, |ui| scroll(ui, |ui| self.settings(ui)));
         let picture = egui::CentralPanel::default().frame(egui::Frame::NONE);

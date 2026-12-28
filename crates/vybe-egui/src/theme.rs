@@ -46,6 +46,10 @@ pub const INFO: Color32 = Color32::from_rgb(167, 187, 226);
 
 /// The height of what stands at the top of a panel ([`crate::widget::head`]).
 pub const HEAD: f32 = 48.0;
+/// From the side of a panel to what is read in it: about what a title has above
+/// it in its head. Rows with a box of their own stand at half of it, and their
+/// words then line up with the title.
+pub const SIDE: i8 = 16;
 
 /// The family of the bold cut of Space Grotesk, for headings.
 pub fn heading() -> FontFamily {

@@ -85,7 +85,7 @@ An icon of Lucide that `icon` does not name yet: a click on it in the gallery co
 
 - **Nothing moves under the pointer.** A control has one size at rest, under the pointer, pressed and chosen. egui's `selectable_label`, `selectable_value` and `toggle_value` grow by their edge: use `choice`, `choose` or `IconButton`.
 - **A title is in capitals**, in the bold of Space Grotesk: `widget::title` writes it so, and the program gives the name as it is said.
-- **Panels side by side start on one line**: each opens with a `widget::head`, `theme::HEAD` tall, and centres in it whatever it has. A program chooses if it has a sidebar, a mark or a bar.
+- **Panels side by side start on one line**: each opens with a `widget::head`, `theme::HEAD` tall, and centres in it whatever it has. What is read stands `theme::SIDE` from the side, and rows with a box of their own at half of it. A program chooses if it has a sidebar, a mark or a bar.
 - **A field has the background of its panel**, and is dark only while it is typed in or open.
 - **An icon button is a square** as tall as the fields and lists beside it.
 - **Every hint has one form**, the one `Hint` gives. A shortcut is written there, not in the label.

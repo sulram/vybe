@@ -236,13 +236,16 @@ impl Gallery {
 
     fn ui(&mut self, ui: &mut egui::Ui) {
         let margin = |x| egui::Margin::symmetric(x, 0);
-        let side = egui::Frame::side_top_panel(ui.style()).inner_margin(margin(8));
-        let page = egui::Frame::central_panel(ui.style()).inner_margin(margin(12));
+        let side = egui::Frame::side_top_panel(ui.style()).inner_margin(margin(theme::SIDE / 2));
+        let page = egui::Frame::central_panel(ui.style()).inner_margin(margin(theme::SIDE));
         egui::Panel::left("pages")
             .frame(side)
             .default_size(150.0)
             .show(ui, |ui| {
-                widget::head(ui, |ui| widget::title(ui, "vybe-egui"));
+                widget::head(ui, |ui| {
+                    ui.add_space(f32::from(theme::SIDE / 2));
+                    widget::title(ui, "vybe-egui");
+                });
                 ui.with_layout(egui::Layout::top_down_justified(egui::Align::Min), |ui| {
                     for (page, name) in PAGES {
                         if choice(ui, self.page == page, name).clicked() {
