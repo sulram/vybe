@@ -73,7 +73,7 @@ What is not in this table is egui's own, and wears the theme with no setup: `ui.
 | A panel taller than its room | `widget::scroll` | Scroll |
 | Rows inside rows, renamed and dragged | `tree::Tree` | Tree |
 | A note over the window | `toast::show` | Toasts |
-| A panel over the picture, moved and folded | `floating::Floating`, in place of `egui::Window`; `open` gives it a button that closes it | Windows, inside this one |
+| A panel over the picture, moved and folded | `floating::Floating`, in place of `egui::Window`; `open` gives it a button that closes it | Windows |
 | A window to read and close, such as About | `floating::dialog` | Keys |
 | A second window of the system | egui's `ctx.show_viewport_deferred`, inside `window::run` | Windows |
 | A colour | the constants of `theme`, such as `theme::TEXT_MUTED` | Colours |

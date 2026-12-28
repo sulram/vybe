@@ -151,7 +151,10 @@ const EDIT: keys::Group = (
 /// What the second window shows and changes, held by both windows.
 #[derive(Default)]
 struct Second {
+    /// The window of the system.
     open: bool,
+    /// The panel over the page.
+    panel: bool,
     ticked: bool,
     amount: f32,
 }
@@ -530,30 +533,26 @@ impl Gallery {
     }
 
     fn windows(&mut self, ui: &mut egui::Ui) {
-        title(
-            ui,
-            "Windows",
-            "The same contents, here or in a window of the system, which goes to another screen. What one changes, the other shows.",
-        );
-        let id = egui::ViewportId::from_hash_of("second");
         let ctx = ui.ctx().clone();
-        let mut inside = ctx.embed_viewports();
-        ui.horizontal(|ui| {
-            let ways = [
-                (false, "Its own window", "One of the system's"),
-                (true, "Inside this one", "Drawn over the page"),
-            ];
-            if segmented(ui, &mut inside, &ways) {
-                ctx.set_embed_viewports(inside);
+        // A page of a browser is one window, and opens no other.
+        let one = ctx.embed_viewports();
+        let says = match one {
+            true => {
+                "The same contents, in the page and in a panel over it. What one changes, the other shows."
             }
+            false => {
+                "The same contents, in a panel over this window or in a window of the system, which goes to another screen. What one changes, the other shows."
+            }
+        };
+        title(ui, "Windows", says);
+        ui.horizontal(|ui| {
             let mut second = self.second.lock().unwrap();
-            let word = if second.open {
-                "Bring it forward"
-            } else {
-                "Open it"
-            };
-            if ui.button(word).clicked() {
+            if ui.button("Open inside this one").clicked() {
+                second.panel = true;
+            }
+            if !one && ui.button("Open in its own window").clicked() {
                 if second.open {
+                    let id = egui::ViewportId::from_hash_of("second");
                     ctx.send_viewport_cmd_to(id, egui::ViewportCommand::Focus);
                 }
                 second.open = true;
@@ -564,19 +563,19 @@ impl Gallery {
         shared(ui, &mut self.second.lock().unwrap());
     }
 
-    /// The second window, on every page: it is there while it is shown.
+    /// The panel and the second window, on every page: each is there while it is
+    /// shown.
     fn second(&self, ctx: &egui::Context) {
-        if !self.second.lock().unwrap().open {
-            return;
-        }
-        if ctx.embed_viewports() {
+        {
             let mut second = self.second.lock().unwrap();
-            let mut open = true;
-            let panel = Floating::new("A second window").at([420.0, 240.0]);
-            let panel = panel.width(352.0).open(&mut open);
-            panel.show(ctx, |ui| shared(ui, &mut second));
-            second.open = open;
-            return;
+            let mut panel = second.panel;
+            let floating = Floating::new("A second window").at([420.0, 240.0]);
+            let floating = floating.width(352.0).open(&mut panel);
+            floating.show(ctx, |ui| shared(ui, &mut second));
+            second.panel = panel;
+            if !second.open {
+                return;
+            }
         }
         let id = egui::ViewportId::from_hash_of("second");
         let builder = egui::ViewportBuilder::default()
@@ -1480,7 +1479,7 @@ fn pictures(folder: &std::path::Path) -> Result<(), String> {
         panel.ctx().set_pixels_per_point(2.0);
         let mut gallery = Gallery::new();
         gallery.page = page;
-        gallery.second.lock().unwrap().open = page == Page::Windows;
+        gallery.second.lock().unwrap().panel = page == Page::Windows;
         match page {
             Page::Showcase => gallery.toasts.push(gallery.showcase.copied()),
             Page::Toasts => gallery.say_all(),
