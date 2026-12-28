@@ -1,5 +1,6 @@
 //! Controls of the Tekne DS that egui has no equivalent of.
 
+use egui::scroll_area::ScrollAreaOutput;
 use egui::text::{LayoutJob, TextWrapping};
 use egui::{
     Align2, Button, Color32, CornerRadius, FontId, KeyboardShortcut, Rect, Response, ScrollArea,
@@ -31,6 +32,15 @@ impl<'a> IconButton<'a> {
             colour: None,
             says: "",
         }
+    }
+
+    /// Mutes a sound, and is lit while it is.
+    pub fn mute(muted: bool) -> Self {
+        match muted {
+            true => Self::new(icon::VOLUME_OFF).says("Unmute"),
+            false => Self::new(icon::VOLUME).says("Mute"),
+        }
+        .on(muted)
     }
 
     /// A tool or a switch: lit while `on`.
@@ -267,6 +277,25 @@ fn segments<T: PartialEq + Copy>(
 /// The margin of a panel of the theme holds it; without one, the contents
 /// give it the room.
 pub fn scroll<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    beside(ui, add, |ui, area, add| area.show(ui, add))
+}
+
+/// [`scroll`] that goes on after the finger that threw it, for a program that runs on a
+/// phone: see [`glide`](crate::glide). With a mouse the two are the same.
+pub fn scroll_gliding<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    beside(ui, add, |ui, area, add| {
+        crate::glide::glide(ui, [false, true], area, add)
+    })
+}
+
+type Inside<'a, R> = Box<dyn FnOnce(&mut Ui) -> R + 'a>;
+
+/// The contents in the room, and the bar of their area beside them.
+fn beside<'a, R>(
+    ui: &mut Ui,
+    add: impl FnOnce(&mut Ui) -> R + 'a,
+    show: impl FnOnce(&mut Ui, ScrollArea, Inside<'a, R>) -> ScrollAreaOutput<R>,
+) -> R {
     const BAR: f32 = 8.0;
     let room = ui.available_rect_before_wrap();
     let margin = (ui.clip_rect().right() - room.right()).clamp(0.0, BAR);
@@ -278,12 +307,12 @@ pub fn scroll<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     look.bar_width = BAR;
     // It covers nothing, so it stays in sight and says there is more.
     look.dormant_handle_opacity = look.active_handle_opacity;
-    let shown = ScrollArea::vertical()
-        .auto_shrink(false)
-        .show(&mut inside, |ui| {
-            ui.set_max_width(room.width() - (BAR - margin));
-            add(ui)
-        });
+    let contents: Inside<'a, R> = Box::new(move |ui| {
+        ui.set_max_width(room.width() - (BAR - margin));
+        add(ui)
+    });
+    let area = ScrollArea::vertical().auto_shrink(false);
+    let shown = show(&mut inside, area, contents);
     ui.advance_cursor_after_rect(Rect::from_min_max(
         room.min,
         pos2(room.right(), shown.inner_rect.bottom()),
@@ -358,6 +387,33 @@ impl<'a> Hint<'a> {
             ui.label(self.more);
         }
     }
+}
+
+/// The name of a value, over its control. While the value is not at `rest`, an
+/// arrow at the end of the line puts it back; its place is kept, so nothing moves
+/// as it comes and goes. True when it was put back.
+pub fn named<T: PartialEq>(ui: &mut Ui, name: &str, value: &mut T, rest: T) -> bool {
+    let line = ui.text_style_height(&egui::TextStyle::Body);
+    let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), line), Sense::hover());
+    let mut words = ui.new_child(egui::UiBuilder::new().max_rect(row));
+    words.label(name);
+    // Taller than the line, and centred on it: the line stays as tall as it is.
+    let side = line + 4.0;
+    let middle = pos2(row.right() - side / 2.0, row.center().y);
+    let square = egui::Rect::from_center_size(middle, vec2(side, side));
+    // Its place is made with the arrow or without: egui knows the controls after
+    // it by their order, and a slider let go of its drag when the arrow came.
+    let mut end = ui.new_child(egui::UiBuilder::new().max_rect(square));
+    if *value == rest {
+        return false;
+    }
+    let says = format!("Reset {name}");
+    let button = IconButton::new(icon::RESET).side(side).says(&says);
+    let back = end.add(button).on_hover_text(&says).clicked();
+    if back {
+        *value = rest;
+    }
+    back
 }
 
 /// The title of a page or a panel: in capitals, bold and in the colour of what is
@@ -529,6 +585,74 @@ mod tests {
         assert!(width(true, Look::IconToPill) > icon + 30.0);
         assert_eq!(width(true, Look::IconToPill), width(true, Look::Pill));
         assert!(width(false, Look::Pill) > icon + 30.0);
+    }
+
+    #[test]
+    fn a_value_goes_back_to_its_rest_and_nothing_moves() {
+        let ctx = egui::Context::default();
+        theme::apply(&ctx);
+        let mut value = 3.0;
+        let mut heights = Vec::new();
+        let pos = pos2(191.0, 8.0);
+        let button = |pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        for events in [
+            vec![],
+            vec![egui::Event::PointerMoved(pos)],
+            vec![button(true)],
+            vec![button(false)],
+            vec![],
+        ] {
+            let input = egui::RawInput {
+                events,
+                ..Default::default()
+            };
+            let _ = ctx.run_ui(input, |ui| {
+                ui.set_max_width(200.0);
+                let top = ui.cursor().top();
+                named(ui, "Distance", &mut value, -6.0);
+                heights.push(ui.cursor().top() - top);
+            });
+        }
+        assert_eq!(value, -6.0);
+        assert_eq!(heights[1], heights[4]);
+    }
+
+    /// The arrow comes in the middle of the drag that takes the value away.
+    #[test]
+    fn a_slider_is_held_as_its_way_back_appears() {
+        let ctx = egui::Context::default();
+        theme::apply(&ctx);
+        let mut value = 0.0;
+        let mut rail = egui::Rect::NOTHING;
+        for step in 0..12 {
+            let at = |share: f32| pos2(rail.left() + 100.0 * share, rail.center().y);
+            let events = match step {
+                0 | 1 => vec![],
+                2 => vec![egui::Event::PointerMoved(at(0.1))],
+                3 => vec![egui::Event::PointerButton {
+                    pos: at(0.1),
+                    button: egui::PointerButton::Primary,
+                    pressed: true,
+                    modifiers: egui::Modifiers::NONE,
+                }],
+                _ => vec![egui::Event::PointerMoved(at(0.1 * (step - 2) as f32))],
+            };
+            let input = egui::RawInput {
+                events,
+                ..Default::default()
+            };
+            let _ = ctx.run_ui(input, |ui| {
+                ui.set_max_width(300.0);
+                named(ui, "Distance", &mut value, 0.0);
+                rail = theme::slider(ui, egui::Slider::new(&mut value, 0.0..=1.0)).rect;
+            });
+        }
+        assert!(value > 0.4, "it stopped at {value}");
     }
 
     #[test]

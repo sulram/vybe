@@ -27,6 +27,14 @@ icons! {
     WARNING = "\u{e193}";
     ERROR = "\u{e084}";
     INFO = "\u{e0f9}";
+    VOLUME = "\u{e1ab}";
+    VOLUME_OFF = "\u{e1ac}";
+    MAXIMIZE = "\u{e112}";
+    MINIMIZE = "\u{e11a}";
+    WAVE = "\u{e55b}";
+    WAVES = "\u{e283}";
+    BARS = "\u{e068}";
+    LANES = "\u{e624}";
     ANGLE = "\u{e4ed}";
     AXES = "\u{e2fe}";
     GLOBE = "\u{e0e8}";
@@ -48,6 +56,8 @@ icons! {
     RESET = "\u{e148}";
     TRASH = "\u{e18e}";
     RECTANGLE = "\u{e376}";
+    GAUGE = "\u{e1bf}";
+    PHONE = "\u{e163}";
     BOX = "\u{e061}";
     FLOOR = "\u{e167}";
     WALL = "\u{e581}";

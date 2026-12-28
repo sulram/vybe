@@ -86,7 +86,15 @@ pub fn apply(ctx: &egui::Context) {
             .or_default()
             .insert(0, "lucide".to_string());
     }
-    // egui's own fonts stay behind ours, for the glyphs ours lack.
+    // A sign that one of ours lacks comes from the other: the mono has ♯ and ♭. egui's
+    // own stay behind both.
+    for (family, other) in [
+        (FontFamily::Proportional, "jetbrains-mono"),
+        (FontFamily::Monospace, "space-grotesk"),
+    ] {
+        let names = fonts.families.entry(family).or_default();
+        names.insert(0, other.to_string());
+    }
     let fallback = fonts.families[&FontFamily::Proportional].clone();
     for (family, first) in [
         (FontFamily::Proportional, "space-grotesk"),
@@ -235,6 +243,20 @@ mod tests {
                 let ratio = contrast(text, surface);
                 assert!(ratio >= 4.5, "{text:?} on {surface:?} reads {ratio:.2}");
             }
+        }
+    }
+
+    #[test]
+    fn the_signs_of_music_are_in_every_family() {
+        let ctx = egui::Context::default();
+        apply(&ctx);
+        let _ = ctx.run_ui(egui::RawInput::default(), |_| ());
+        for family in [FontFamily::Proportional, FontFamily::Monospace, heading()] {
+            let font = FontId::new(12.0, family.clone());
+            assert!(
+                ctx.fonts_mut(|fonts| fonts.has_glyphs(&font, "♯♭")),
+                "{family:?}"
+            );
         }
     }
 
