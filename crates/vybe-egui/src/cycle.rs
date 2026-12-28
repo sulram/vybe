@@ -132,8 +132,8 @@ impl<'a> Cycle<'a> {
         let response = ui.interact(bar, ui.next_auto_id().with("bar"), Sense::hover());
         self.paint_bar(ui, bar, response);
         let level = Layout::left_to_right(Align::Center);
-        ui.scope_builder(UiBuilder::new().max_rect(right).layout(level), beside)
-            .inner
+        // Out of the layout, which has the height of the names already.
+        beside(&mut ui.new_child(UiBuilder::new().max_rect(right).layout(level)))
     }
 
     fn paint_bar(&self, ui: &Ui, rect: Rect, response: Response) -> Response {
@@ -328,6 +328,17 @@ mod tests {
     use super::*;
 
     const THREE: [(&str, f32); 3] = [("In", 4.0), ("Hold", 7.0), ("Out", 109.0)];
+
+    #[test]
+    fn what_comes_after_a_bar_is_under_its_names() {
+        let ctx = egui::Context::default();
+        theme::apply(&ctx);
+        let _ = ctx.run_ui(egui::RawInput::default(), |ui| {
+            let top = ui.next_widget_position().y;
+            Cycle::new(&THREE).bar_with(ui, |ui| ui.button("Next"));
+            assert!(ui.next_widget_position().y >= top + height(ui));
+        });
+    }
 
     #[test]
     fn a_time_falls_in_its_sector_and_goes_round() {
