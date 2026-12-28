@@ -77,19 +77,20 @@ A program with several windows, or with a loop of its own, uses `Gpu` and `Pane`
 
 ## In a browser
 
-The same program, with no line of its own for it: `run` puts a canvas in the page and fills it, on WebGPU where the browser has it and WebGL2 elsewhere. From the repository, `cargo web` is `cargo run` there:
+The same program, with no line of its own for it: `run` puts a canvas in the page and fills it, on WebGPU where the browser has it and WebGL2 elsewhere. The [`vybe` command](https://github.com/sulram/vybe/tree/main/crates/vybe-cli) makes the page:
 
 ```sh
-cargo web -p vybe-egui --example gallery                          # compiles, serves and opens it
-cargo web -p vybe-egui --example gallery --release -- --lan       # a phone on the network opens it too
-cargo web -p vybe-egui --example gallery --release -- --out site  # a folder for any server
+vybe run --web                      # compiles, serves and opens the program of this folder
+vybe run --web --release --lan      # a phone on the network opens it too
+vybe build --web --release --out site   # a folder for any server
 ```
 
-It asks for `rustup target add wasm32-unknown-unknown` and for `wasm-bindgen-cli`, at the version of `Cargo.lock`. What differs there:
+It asks for `rustup target add wasm32-unknown-unknown`, once. What differs there:
 
-- `run` never returns, and what failed is in the page's console.
+- `run` never returns. What stops the program is said on the page (`#vybe-note`), and so is a machine with no graphics card, where it is slow.
 - The size is the page's: `Setup::size` and `least` are for a desktop.
 - There is one window and one screen.
+- A browser gives WebGPU, and with it compute shaders, only at an `https` address or on the same machine: a phone at `--lan` draws with WebGL2.
 - `std::time::Instant` stops the program: use `vybe_window::Instant`, the same one on a desktop.
 - There is no disk and no thread.
 

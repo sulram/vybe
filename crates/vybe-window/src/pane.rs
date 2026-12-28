@@ -152,6 +152,12 @@ impl Gpu {
         let (adapter, device, queue) = device::try_request(&instance, Some(&surface))
             .await
             .map_err(Error::Device)?;
+        if adapter.get_info().device_type == wgpu::DeviceType::Cpu {
+            #[cfg(target_arch = "wasm32")]
+            crate::browser::tell_slow();
+            #[cfg(not(target_arch = "wasm32"))]
+            eprintln!("vybe: this machine draws without a graphics card, so it will be slow");
+        }
         let gpu = Self::new(instance, adapter, device, queue);
         let pane = Pane::on(&gpu, window, surface)?;
         Ok((gpu, pane))

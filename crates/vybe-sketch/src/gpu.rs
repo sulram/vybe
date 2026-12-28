@@ -1797,7 +1797,7 @@ fn build_points(
     // (the compute step reads and writes it every frame).
     assert!(
         vybe_core::device::computes(device),
-        "particles need a GPU that runs compute shaders, and this one only draws"
+        "Particles need a GPU that runs compute shaders, and this one only draws."
     );
     let alive = count.min(most_particles(&device.limits()));
     let seed = seed_particles(alive);

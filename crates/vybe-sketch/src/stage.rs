@@ -4,9 +4,9 @@
 //! beside it.) std-only: the GPU side of the warp is one pass in `gpu`.
 
 use std::path::{Path, PathBuf};
-use std::time::Instant;
 
 pub use vybe_core::warp::Warp;
+use vybe_window::Instant;
 
 use crate::gpu::Headless;
 use crate::input::{self, Binding, Inputs, Io, Key};
@@ -98,7 +98,7 @@ impl Stage {
 /// framerate-independent (`Wave` in cycles/second means what it says on any
 /// monitor). **Fixed**: every frame is exactly one step long — deterministic,
 /// faster or slower than real time as the GPU allows; what headless rendering
-/// runs on. (Also the seam to swap for WASM, where `Instant::now()` panics.)
+/// runs on.
 pub(crate) enum Clock {
     Wall { start: Instant, last: Instant },
     Fixed { step: f64, frame: u64 },
