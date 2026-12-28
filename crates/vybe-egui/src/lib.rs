@@ -15,6 +15,7 @@
 //!   width, the sections of a panel that open and close, a clock of what takes
 //!   turns, a tree that opens,
 //!   closes and is arranged by dragging, and the notes over a window.
+//! - [`glide`] is a scroll a finger throws, for a program that runs on a phone.
 //! - `window::run` (with the feature `winit`) is a whole window for a program
 //!   that is its interface and nothing else, and the windows it opens beside
 //!   it by egui's `show_viewport_deferred`.
@@ -31,6 +32,7 @@ pub use egui;
 pub mod cycle;
 #[cfg(feature = "theme")]
 pub mod floating;
+pub mod glide;
 #[cfg(feature = "theme")]
 pub mod icon;
 #[cfg(feature = "theme")]
