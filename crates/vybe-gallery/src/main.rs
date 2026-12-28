@@ -13,18 +13,25 @@ use std::time::Duration;
 
 use vybe_core::{target::Capture, wgpu};
 use vybe_egui::cycle::{Count, Cycle};
-use vybe_egui::floating::Floating;
+use vybe_egui::floating::{self, Floating};
+use vybe_egui::gizmo::{Place, Placer};
+use vybe_egui::meter::Meter;
 use vybe_egui::row::{cells, row, row_with, value};
+use vybe_egui::ruler::Ruler;
 use vybe_egui::section::{self, Section, Sections};
+use vybe_egui::select::select;
+use vybe_egui::text_area::TextArea;
 use vybe_egui::toast::{self, Toast, Tone};
 use vybe_egui::tree::{Row, Side, Tree};
 use vybe_egui::widget::{
-    self, Hint, IconButton, Look, Switch, accent, choice, choose, scroll, segmented,
-    segmented_wide, text_field,
+    self, Hint, IconButton, Look, Switch, accent, choice, choose, scroll, scroll_gliding,
+    segmented, segmented_wide, text_field,
 };
 use vybe_egui::{Panel, egui, icon, keys, theme};
 
+mod audio;
 mod showcase;
+use audio::Audio;
 use showcase::Showcase;
 
 const SIZE: [f32; 2] = [1200.0, 760.0];
@@ -35,30 +42,38 @@ enum Page {
     Controls,
     Keys,
     Switches,
+    Audio,
+    Ruler,
     Widths,
     Sections,
     Cycle,
     Scroll,
+    Meter,
     Tree,
     Toasts,
     Windows,
+    Gizmo,
     Colours,
     Letters,
     Icons,
 }
 
-const PAGES: [(Page, &str); 14] = [
+const PAGES: [(Page, &str); 18] = [
     (Page::Showcase, "Showcase"),
     (Page::Controls, "Controls"),
     (Page::Keys, "Keys"),
     (Page::Switches, "Switches"),
+    (Page::Audio, "Audio"),
+    (Page::Ruler, "Ruler"),
     (Page::Widths, "Widths"),
     (Page::Sections, "Sections"),
     (Page::Cycle, "Cycle"),
     (Page::Scroll, "Scroll"),
+    (Page::Meter, "Meter"),
     (Page::Tree, "Tree"),
     (Page::Toasts, "Toasts"),
     (Page::Windows, "Windows"),
+    (Page::Gizmo, "Gizmo"),
     (Page::Colours, "Colours"),
     (Page::Letters, "Letters"),
     (Page::Icons, "Icons"),
@@ -86,11 +101,14 @@ struct Gallery {
     /// The address last read or written.
     at: Option<String>,
     showcase: Showcase,
+    audio: Audio,
+    meter: Meter,
     enabled: bool,
     name: String,
     number: f64,
     amount: f32,
     choice: usize,
+    look: usize,
     ticked: [bool; 2],
     hidden: bool,
     locked: bool,
@@ -103,6 +121,10 @@ struct Gallery {
     width: f32,
     place: [f64; 3],
     turn: [f64; 3],
+    /// The angles of the `Ruler` page, the inertia of the first and the step of the second.
+    angles: [f64; 2],
+    inertia: f32,
+    step: u32,
     lumens: f64,
     one: bool,
     face: usize,
@@ -112,6 +134,11 @@ struct Gallery {
     steps: [f64; 3],
     rows: Vec<Row>,
     toasts: Vec<Toast>,
+    far: f64,
+    note: String,
+    placer: Placer,
+    /// Where the square of the `Gizmo` page is, from the middle, and its scale.
+    placed: (egui::Vec2, f32),
     said: usize,
     second: Arc<Mutex<Second>>,
     help: bool,
@@ -162,15 +189,26 @@ struct Second {
 impl Gallery {
     fn new() -> Self {
         let used = used();
+        let mut meter = Meter::default();
+        (meter.on, meter.open) = (true, true);
+        meter.note = "the gallery".into();
         Self {
             page: Page::Showcase,
             at: None,
             showcase: Showcase::new(),
+            audio: Audio::new(),
+            meter,
             enabled: true,
             name: "left".to_string(),
             number: -3.268,
             amount: 0.12,
             choice: 0,
+            look: 0,
+            far: 24.0,
+            note: "Pull the corner to make it taller. A double click there puts it back. Text taller than the box scrolls inside it, and the bar ends over the corner."
+                .into(),
+            placer: Placer::default(),
+            placed: (egui::Vec2::ZERO, 1.0),
             ticked: [false, true],
             hidden: false,
             locked: true,
@@ -187,6 +225,9 @@ impl Gallery {
             width: 324.0,
             place: [-3.268, 3.549, 3.016],
             turn: [0.0, -45.0, -180.0],
+            angles: [222.0, 45.0],
+            inertia: 0.5,
+            step: 15,
             lumens: 4200.0,
             one: false,
             face: 2,
@@ -238,6 +279,7 @@ impl Gallery {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui) {
+        self.meter.begin();
         let margin = |x| egui::Margin::symmetric(x, 0);
         let side = egui::Frame::side_top_panel(ui.style()).inner_margin(margin(theme::SIDE / 2));
         let page = egui::Frame::central_panel(ui.style()).inner_margin(margin(theme::SIDE));
@@ -278,13 +320,24 @@ impl Gallery {
                         Page::Controls => self.controls(ui),
                         Page::Keys => self.keys(ui),
                         Page::Switches => self.switches(ui),
+                        Page::Audio => {
+                            title(
+                                ui,
+                                "Audio",
+                                "The face of an instrument. A knob turns up as it is dragged up or to the right.",
+                            );
+                            self.audio.show(ui);
+                        }
+                        Page::Ruler => self.ruler(ui),
                         Page::Widths => self.widths(ui),
                         Page::Sections => self.sections(ui),
                         Page::Cycle => self.cycle(ui),
                         Page::Scroll => self.scroll(ui),
+                        Page::Meter => self.meter(ui),
                         Page::Tree => self.tree(ui),
                         Page::Toasts => self.toasts(ui),
                         Page::Windows => self.windows(ui),
+                        Page::Gizmo => self.gizmo(ui),
                         Page::Colours => colours(ui),
                         Page::Letters => letters(ui),
                         Page::Showcase | Page::Icons => {}
@@ -298,7 +351,7 @@ impl Gallery {
     }
 
     fn show_toasts(&mut self, ctx: &egui::Context, corner: egui::Pos2, width: f32) {
-        let gone = toast::show(ctx, corner, width, &self.toasts);
+        let gone = toast::show(ctx, corner, width, &self.toasts).gone;
         for i in gone.into_iter().rev() {
             self.toasts.remove(i);
         }
@@ -334,6 +387,29 @@ impl Gallery {
                 });
             }
         });
+    }
+
+    fn gizmo(&mut self, ui: &mut egui::Ui) {
+        title(
+            ui,
+            "Gizmo",
+            "Drag the middle or an arrow to move the square, and the ring to scale it.",
+        );
+        let size = egui::vec2(ui.available_width(), 480.0);
+        let (room, canvas) = ui.allocate_exact_size(size, egui::Sense::click_and_drag());
+        let painter = ui.painter_at(room);
+        painter.rect_filled(room, 6.0, theme::SURFACE_SUNKEN);
+        const HALF: f32 = 80.0;
+        let mut place = Place {
+            at: room.center() + self.placed.0,
+            scale: self.placed.1,
+        };
+        let square = egui::Vec2::splat(2.0 * HALF * place.scale);
+        let square = egui::Rect::from_center_size(place.at, square);
+        painter.rect_filled(square, 4.0, theme::SURFACE_ACTIVE);
+        let radius = HALF * std::f32::consts::SQRT_2;
+        self.placer.show(ui, &canvas, &mut place, radius);
+        self.placed = (place.at - room.center(), place.scale);
     }
 
     fn cycle(&mut self, ui: &mut egui::Ui) {
@@ -400,24 +476,53 @@ impl Gallery {
         });
     }
 
+    fn meter(&mut self, ui: &mut egui::Ui) {
+        title(
+            ui,
+            "Meter",
+            "The pictures of a second: a late one is a dent in the line. A click opens the parts.",
+        );
+        ui.set_max_width(300.0);
+        ui.checkbox(&mut self.meter.on, "On");
+        ui.add_space(12.0);
+        self.meter.done("pages");
+        // A piece of a program, with the meter over its corner.
+        let program = ui.scope(|ui| {
+            ui.spacing_mut().item_spacing.y = 8.0;
+            ui.label("It stands over the program it measures, in a corner of it. A click on it is the meter's, and its cross closes it.");
+            for name in ["New", "Open", "Save as", "Export", "Settings", "Close"] {
+                let size = [ui.available_width(), ui.spacing().interact_size.y];
+                let _ = ui.add_sized(size, egui::Button::new(name));
+            }
+        });
+        let corner = program.response.rect.right_top() + egui::vec2(-80.0, 24.0);
+        self.meter.show(ui, corner);
+        self.meter.done("meter");
+    }
+
     fn scroll(&mut self, ui: &mut egui::Ui) {
         title(
             ui,
             "Scroll",
-            "A panel shorter than what it holds. Scroll both, and put the pointer on each bar.",
+            "A panel shorter than what it holds. Scroll each, and put the pointer on each bar.",
         );
         ui.horizontal_top(|ui| {
             ui.spacing_mut().item_spacing.x = 32.0;
-            for (name, what, own) in [
+            for (name, what, which) in [
                 (
                     "egui::ScrollArea",
                     "The bar covers the edge of the cards.",
-                    false,
+                    0,
                 ),
                 (
                     "widget::scroll",
                     "The bar runs in the margin, beside the cards.",
-                    true,
+                    1,
+                ),
+                (
+                    "widget::scroll_gliding",
+                    "The same, and a finger throws it.",
+                    2,
                 ),
             ] {
                 let down = egui::Layout::top_down(egui::Align::Min);
@@ -441,8 +546,10 @@ impl Gallery {
                             self.settings(ui, name, section::Look::Card, true);
                             ui.add_space(10.0);
                         };
-                        if own {
+                        if which == 1 {
                             scroll(ui, cards);
+                        } else if which == 2 {
+                            scroll_gliding(ui, cards);
                         } else {
                             // In sight without the pointer, to compare.
                             let look = &mut ui.spacing_mut().scroll;
@@ -559,6 +666,28 @@ impl Gallery {
             }
         });
         ui.add_space(12.0);
+        ui.strong("Over a picture");
+        ui.weak("`floating::over`: the same buttons read the same over anything.");
+        ui.horizontal(|ui| {
+            for (name, paper) in [
+                ("over black", egui::Color32::BLACK),
+                ("over white", egui::Color32::WHITE),
+            ] {
+                let (room, _) =
+                    ui.allocate_exact_size(egui::vec2(140.0, 64.0), egui::Sense::hover());
+                ui.painter().rect_filled(room, 4.0, paper);
+                let place = egui::Rect::from_center_size(room.center(), egui::vec2(66.0, 32.0));
+                floating::over(ui, name, place, |ui| {
+                    let row = egui::UiBuilder::new().max_rect(place.shrink(5.0));
+                    let row = row.layout(egui::Layout::left_to_right(egui::Align::Center));
+                    ui.scope_builder(row, |ui| {
+                        let _ = ui.add(IconButton::new(icon::LOCK).says("Lock"));
+                        let _ = ui.add(IconButton::new(icon::MAXIMIZE).says("Hide the controls"));
+                    });
+                });
+            }
+        });
+        ui.add_space(12.0);
         ui.strong("What both hold");
         shared(ui, &mut self.second.lock().unwrap());
     }
@@ -655,6 +784,40 @@ impl Gallery {
             };
             self.rows.splice(place..place, taken);
         }
+    }
+
+    fn ruler(&mut self, ui: &mut egui::Ui) {
+        title(
+            ui,
+            "Ruler",
+            "An angle on a tape without an end. Drag it, throw it, or type: 450 is 90.",
+        );
+        ui.horizontal_top(|ui| {
+            ui.spacing_mut().item_spacing.x = 24.0;
+            let [free, stiff] = &mut self.angles;
+            card(ui, "Free", *free, |ui| {
+                Ruler::new("Angle", free).inertia(self.inertia).show(ui);
+                ui.add_space(8.0);
+                let compact = Ruler::new("Compact", free).inertia(self.inertia);
+                compact.compact().show(ui);
+                ui.add_space(8.0);
+                widget::named(ui, "Inertia", &mut self.inertia, 0.5);
+                let inertia = egui::Slider::new(&mut self.inertia, 0.0..=5.0);
+                theme::slider(ui, inertia.fixed_decimals(1).suffix(" s"));
+            });
+            card(ui, "By steps", *stiff, |ui| {
+                Ruler::new("Angle", stiff)
+                    .step(f64::from(self.step))
+                    .show(ui);
+                ui.add_space(8.0);
+                let compact = Ruler::new("Compact", stiff).step(f64::from(self.step));
+                compact.compact().show(ui);
+                ui.add_space(8.0);
+                ui.label("Step");
+                let ways = [(5, "5°", ""), (15, "15°", ""), (45, "45°", "")];
+                segmented_wide(ui, &mut self.step, &ways);
+            });
+        });
     }
 
     fn widths(&mut self, ui: &mut egui::Ui) {
@@ -869,7 +1032,10 @@ impl Gallery {
                 "The file changed outside; this is how it is now",
             )
             .passes(),
-            Toast::new(Tone::Success, "Saved as blackbox-2.scene").passes(),
+            Toast::new(Tone::Success, "Saved as blackbox-2.scene")
+                .link("Open")
+                .link("Show in Finder")
+                .passes(),
             Toast::new(Tone::Warning, "No signal from TouchDesigner/s1")
                 .hint("The projector shows the test pattern until it comes"),
             Toast::new(Tone::Danger, "`left` is not the name of an element")
@@ -927,6 +1093,13 @@ impl Gallery {
                 );
                 ui.end_row();
 
+                ui.label("text area");
+                ui.scope(|ui| {
+                    ui.set_max_width(260.0);
+                    TextArea::new(("note", id), &mut self.note).show(ui);
+                });
+                ui.end_row();
+
                 ui.label("number");
                 ui.add(
                     egui::DragValue::new(&mut self.number)
@@ -945,6 +1118,19 @@ impl Gallery {
                             choose(ui, &mut self.choice, i, kind);
                         }
                     });
+                ui.end_row();
+
+                ui.label("colours");
+                let looks: [(usize, &str, &[egui::Color32]); 4] = [
+                    (0, "Night", &[egui::Color32::BLACK, theme::WARNING]),
+                    (1, "Paper", &[egui::Color32::WHITE, egui::Color32::BLACK]),
+                    (2, "One colour", &[theme::INFO]),
+                    (3, "None", &[]),
+                ];
+                ui.scope(|ui| {
+                    ui.set_max_width(180.0);
+                    select(ui, (id, "colours"), &mut self.look, &looks);
+                });
                 ui.end_row();
 
                 ui.label("one of a few");
@@ -1021,6 +1207,14 @@ impl Gallery {
                 ui.scope(|ui| {
                     ui.set_max_width(200.0);
                     theme::slider(ui, egui::Slider::new(&mut self.amount, 0.0..=0.3));
+                });
+                ui.end_row();
+
+                ui.label("named");
+                ui.vertical(|ui| {
+                    ui.set_max_width(200.0);
+                    widget::named(ui, "Distance", &mut self.far, -6.0);
+                    theme::slider(ui, egui::Slider::new(&mut self.far, -80.0..=80.0));
                 });
                 ui.end_row();
 
@@ -1180,6 +1374,32 @@ impl Gallery {
             self.chosen = icon;
         }
     }
+}
+
+/// A panel with a hand over it, turned to `angle`.
+fn card(ui: &mut egui::Ui, name: &str, angle: f64, add: impl FnOnce(&mut egui::Ui)) {
+    egui::Frame::new()
+        .fill(theme::SURFACE_RAISED)
+        .stroke(egui::Stroke::new(1.0, theme::BORDER_SUBTLE))
+        .corner_radius(6)
+        .inner_margin(14)
+        .show(ui, |ui| {
+            ui.vertical(|ui| {
+                ui.set_width(300.0);
+                ui.strong(name);
+                let size = egui::vec2(ui.available_width(), 150.0);
+                let (place, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+                let (middle, far) = (place.center(), 60.0);
+                let edge = egui::Stroke::new(1.0, theme::BORDER);
+                ui.painter().circle_stroke(middle, far, edge);
+                // 0 is up, and it goes as a clock does.
+                let hand = middle + far * egui::Vec2::angled((angle as f32 - 90.0).to_radians());
+                let line = egui::Stroke::new(2.0, theme::TEXT);
+                ui.painter().line_segment([middle, hand], line);
+                ui.painter().circle_filled(hand, 5.0, theme::TEXT);
+                add(ui);
+            });
+        });
 }
 
 /// The contents of the page of windows, the same in each.
