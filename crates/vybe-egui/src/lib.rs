@@ -32,6 +32,8 @@ pub use egui;
 pub mod cycle;
 #[cfg(feature = "theme")]
 pub mod floating;
+#[cfg(feature = "theme")]
+pub mod gizmo;
 pub mod glide;
 #[cfg(feature = "theme")]
 pub mod icon;
