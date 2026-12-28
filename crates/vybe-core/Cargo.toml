@@ -18,6 +18,10 @@ wgpu = "30"
 bytemuck = "1"
 naga = { version = "30", optional = true, features = ["wgsl-in", "glsl-out"] } # wgpu's own shader compiler
 
+# In a browser: WebGPU where there is one, WebGL2 elsewhere.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wgpu = { version = "30", features = ["webgl"] }
+
 [features]
 # `floor::check`, for the tests of a crate with shaders: whether each runs on WebGL2.
 floor = ["dep:naga"]

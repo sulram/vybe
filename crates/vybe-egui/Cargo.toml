@@ -16,9 +16,18 @@ categories = ["gui", "rendering"]
 vybe-core.workspace = true # the core; wgpu and bytemuck come through it
 bytemuck = { version = "1", features = ["derive"] } # structs -> bytes for the GPU
 egui = { version = "0.35", features = ["bytemuck"] }
-egui-winit = { version = "0.35", optional = true }
 winit = { version = "0.30", optional = true }
 vybe-window = { workspace = true, optional = true } # what `window::run` stands on
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+egui-winit = { version = "0.35", optional = true }
+
+# A browser gives its clipboard by events of the page, which this has not.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+egui-winit = { version = "0.35", optional = true, default-features = false, features = ["links"] }
+
+[target.'cfg(target_arch = "wasm32")'.dev-dependencies]
+console_error_panic_hook = "0.1" # a panic said in the page's console
 
 [dev-dependencies]
 vybe-core = { workspace = true, features = ["floor"] } # the shader held to WebGL2

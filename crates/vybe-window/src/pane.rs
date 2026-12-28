@@ -1,6 +1,8 @@
 //! The device, and a window with the surface it shows.
 
+use std::cell::RefCell;
 use std::fmt;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -105,21 +107,72 @@ impl Gpu {
     /// windows of the program come by [`Pane::new`].
     ///
     /// The variables of wgpu are heard, such as `WGPU_BACKEND`.
+    ///
+    /// It waits for the GPU, which a browser forbids: a program that runs there
+    /// too uses [`Gpu::begin`].
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn open(events: &ActiveEventLoop, window: Arc<Window>) -> Result<(Self, Pane), Error> {
-        // OpenGL on Wayland draws only by the system's own connection.
-        let display = Box::new(events.owned_display_handle());
-        let instance = wgpu::Instance::new(
-            wgpu::InstanceDescriptor::new_with_display_handle_from_env(display),
+        pollster::block_on(Self::bring_up(described(events), window))
+    }
+
+    /// [`Gpu::open`] everywhere: done at once on a desktop, and in a browser
+    /// while the page goes on.
+    pub fn begin(events: &ActiveEventLoop, window: Arc<Window>) -> Opening {
+        let opened = Opening::default();
+        let (into, bring_up) = (
+            opened.0.clone(),
+            Self::bring_up(described(events), window.clone()),
         );
+        let work = async move {
+            *into.borrow_mut() = Some(bring_up.await);
+            // The loop wakes and finds it.
+            window.request_redraw();
+        };
+        #[cfg(target_arch = "wasm32")]
+        wasm_bindgen_futures::spawn_local(work);
+        #[cfg(not(target_arch = "wasm32"))]
+        pollster::block_on(work);
+        opened
+    }
+
+    async fn bring_up(
+        described: wgpu::InstanceDescriptor,
+        window: Arc<Window>,
+    ) -> Result<(Self, Pane), Error> {
+        // A browser may name WebGPU and have no GPU for it: it is asked first.
+        #[cfg(target_arch = "wasm32")]
+        let instance = wgpu::util::new_instance_with_webgpu_detection(described).await;
+        #[cfg(not(target_arch = "wasm32"))]
+        let instance = wgpu::Instance::new(described);
         let surface = instance
             .create_surface(window.clone())
             .map_err(Error::Surface)?;
-        let (adapter, device, queue) =
-            pollster::block_on(device::try_request(&instance, Some(&surface)))
-                .map_err(Error::Device)?;
+        let (adapter, device, queue) = device::try_request(&instance, Some(&surface))
+            .await
+            .map_err(Error::Device)?;
         let gpu = Self::new(instance, adapter, device, queue);
         let pane = Pane::on(&gpu, window, surface)?;
         Ok((gpu, pane))
+    }
+}
+
+fn described(events: &ActiveEventLoop) -> wgpu::InstanceDescriptor {
+    // OpenGL on Wayland draws only by the system's own connection.
+    let display = Box::new(events.owned_display_handle());
+    wgpu::InstanceDescriptor::new_with_display_handle_from_env(display)
+}
+
+/// A GPU on its way, from [`Gpu::begin`].
+#[derive(Debug, Default)]
+pub struct Opening(Rc<RefCell<Option<Opened>>>);
+
+type Opened = Result<(Gpu, Pane), Error>;
+
+impl Opening {
+    /// The GPU and the pane, once, when they are there. The window is asked for a
+    /// redraw then: look on each of its events until this gives something.
+    pub fn take(&self) -> Option<Result<(Gpu, Pane), Error>> {
+        self.0.borrow_mut().take()
     }
 }
 
@@ -133,6 +186,8 @@ pub struct Pane {
     window: Arc<Window>,
     surface: wgpu::Surface<'static>,
     config: wgpu::SurfaceConfiguration,
+    /// What the pictures are drawn as.
+    format: wgpu::TextureFormat,
     /// The window has an area: a minimised one may have none.
     open: bool,
     /// The surface is to be configured before it gives another picture.
@@ -158,20 +213,23 @@ impl Pane {
     fn on(gpu: &Gpu, window: Arc<Window>, surface: wgpu::Surface<'static>) -> Result<Self, Error> {
         let can = surface.get_capabilities(&gpu.adapter);
         // Shaders write light, and an sRGB format turns it into what a screen
-        // takes. Where there is none the first one serves, and looks darker.
+        // takes. A browser's WebGPU lists none, and draws one of its own as such;
+        // elsewhere the first one serves, and looks darker.
         let srgb = can.formats.iter().copied().find(|f| f.is_srgb());
-        let format = srgb
+        let own = srgb
             .or(can.formats.first().copied())
             .ok_or(Error::Unsupported)?;
+        let seen_as = gpu.adapter.get_info().backend == wgpu::Backend::BrowserWebGpu;
+        let format = if seen_as { own.add_srgb_suffix() } else { own };
         let config = wgpu::SurfaceConfiguration {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-            format,
+            format: own,
             color_space: wgpu::SurfaceColorSpace::default(),
             width: 1,
             height: 1,
             present_mode: wgpu::PresentMode::Fifo,
             alpha_mode: wgpu::CompositeAlphaMode::Auto,
-            view_formats: vec![],
+            view_formats: if format == own { vec![] } else { vec![format] },
             desired_maximum_frame_latency: 2,
         };
         let size = window.inner_size();
@@ -179,6 +237,7 @@ impl Pane {
             window,
             surface,
             config,
+            format,
             open: false,
             stale: false,
             mended: false,
@@ -192,9 +251,17 @@ impl Pane {
         &self.window
     }
 
-    /// The format of the pictures [`next`](Pane::next) gives.
+    /// The format of what [`view`](Pane::view) gives.
     pub fn format(&self) -> wgpu::TextureFormat {
-        self.config.format
+        self.format
+    }
+
+    /// The view of a picture to draw into, in the pane's [`format`](Pane::format).
+    pub fn view(&self, picture: &wgpu::SurfaceTexture) -> wgpu::TextureView {
+        picture.texture.create_view(&wgpu::TextureViewDescriptor {
+            format: Some(self.format),
+            ..Default::default()
+        })
     }
 
     /// The size of the pictures, in pixels. No side is 0.
@@ -209,17 +276,31 @@ impl Pane {
             let most = gpu.device.limits().max_texture_dimension_2d;
             [self.config.width, self.config.height] = fitted([size.width, size.height], most);
             self.mended = false;
-            self.configure(gpu);
+            // A canvas that changes size is emptied at once: in a browser it
+            // changes with the next picture, and the last one stays until then.
+            match cfg!(target_arch = "wasm32") {
+                true => self.stale = true,
+                false => _ = self.configure(gpu),
+            }
         }
     }
 
     /// Makes the surface as `config` says. A driver may refuse, as it does for a
     /// moment while a window changes screens: the next picture tries again.
+    #[cfg(not(target_arch = "wasm32"))]
     fn configure(&mut self, gpu: &Gpu) -> bool {
         let scope = gpu.device.push_error_scope(wgpu::ErrorFilter::Validation);
         self.surface.configure(&gpu.device, &self.config);
         self.stale = pollster::block_on(scope.pop()).is_some();
         !self.stale
+    }
+
+    /// A browser answers later than a frame can wait for, and does not refuse.
+    #[cfg(target_arch = "wasm32")]
+    fn configure(&mut self, gpu: &Gpu) -> bool {
+        self.surface.configure(&gpu.device, &self.config);
+        self.stale = false;
+        true
     }
 
     /// Whether presenting waits for the screen, as it does from the start. Of

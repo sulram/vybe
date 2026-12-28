@@ -17,3 +17,8 @@ vybe-core.workspace = true # the device; wgpu comes through it
 winit = "0.30"
 pollster = "0.4" # blocks on wgpu's async
 png = "0.18" # the window's icon
+web-time = "1" # the clock: the system's, and in a browser the page's
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen-futures = "0.4" # the GPU opens while the page goes on
+web-sys = { version = "0.3", features = ["console"] }

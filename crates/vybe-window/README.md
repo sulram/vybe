@@ -68,11 +68,30 @@ A program with several windows, or with a loop of its own, uses `Gpu` and `Pane`
 |---|---|
 | `resize` | on every `WindowEvent::Resized` |
 | `next` | the picture to draw on, or `None` while the window shows none. It puts right a surface that no longer fits, and makes another when it was lost |
+| `view` | the view of that picture to draw into, in the pane's `format` |
 | `present` | shows the picture, after a submit |
 | `wait_for_screen` | one window of a loop waits for the screen, the others do not |
 | `show_when_drawn` | a window made with `with_visible(false)` appears with its first picture, not the white Windows paints before it. Windows asks no picture of a hidden window: draw the first while `hidden_until_drawn` |
 
-`Gpu::new` takes a device the program asked for by itself.
+`Gpu::new` takes a device the program asked for by itself. `Gpu::begin` is `Gpu::open` for a program that runs in a browser too, where the GPU comes while the page goes on: ask its `Opening` at each event of the window.
+
+## In a browser
+
+The same program, with no line of its own for it: `run` puts a canvas in the page and fills it, on WebGPU where the browser has it and WebGL2 elsewhere. From the repository, `cargo web` is `cargo run` there:
+
+```sh
+cargo web -p vybe-egui --example gallery                          # compiles, serves and opens it
+cargo web -p vybe-egui --example gallery --release -- --lan       # a phone on the network opens it too
+cargo web -p vybe-egui --example gallery --release -- --out site  # a folder for any server
+```
+
+It asks for `rustup target add wasm32-unknown-unknown` and for `wasm-bindgen-cli`, at the version of `Cargo.lock`. What differs there:
+
+- `run` never returns, and what failed is in the page's console.
+- The size is the page's: `Setup::size` and `least` are for a desktop.
+- There is one window and one screen.
+- `std::time::Instant` stops the program: use `vybe_window::Instant`, the same one on a desktop.
+- There is no disk and no thread.
 
 ## An icon
 

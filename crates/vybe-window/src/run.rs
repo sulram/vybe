@@ -1,9 +1,10 @@
 //! One window and its loop.
 
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use vybe_core::wgpu;
+use web_time::Instant;
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
 use winit::event::WindowEvent;
@@ -12,7 +13,7 @@ use winit::monitor::MonitorHandle;
 use winit::window::{Fullscreen, Window, WindowAttributes, WindowId};
 
 use crate::pace::{Next, Pace};
-use crate::pane::{Error, Gpu, Pane};
+use crate::pane::{Error, Gpu, Opening, Pane};
 use crate::screen;
 
 /// A program in a window. `M` is what other threads and the system's menu tell
@@ -236,6 +237,9 @@ impl Setup {
     /// Also on macOS, `Quit` in the menu ends the process from inside this call:
     /// the program is dropped, and what comes after the call does not run. What
     /// has to be done at the end goes in the program's `Drop`.
+    ///
+    /// In a browser it never returns: the page goes on with the program, and what
+    /// failed goes to its console.
     pub fn run<A: App>(
         self,
         make: impl FnOnce(&mut Context) -> Result<A, Box<dyn std::error::Error>>,
@@ -260,6 +264,7 @@ impl Setup {
         let mut shell = Shell {
             proxy: events.create_proxy(),
             make: Some(make),
+            opening: None,
             open: None,
             failed: None,
             setup: self,
@@ -274,6 +279,8 @@ struct Shell<M: 'static, A, F> {
     proxy: EventLoopProxy<M>,
     /// Makes the program, once.
     make: Option<F>,
+    /// The GPU, until it is there: at once, but in a browser.
+    opening: Option<Opening>,
     open: Option<Open<A>>,
     failed: Option<Error>,
 }
@@ -314,7 +321,7 @@ impl<A> Open<A> {
         let dt = cx.pace.begin(Instant::now());
         let mut frame = Frame {
             encoder: encoder(&cx.gpu),
-            view: picture.texture.create_view(&Default::default()),
+            view: cx.pane.view(&picture),
             size: cx.size(),
             dt,
             cx,
@@ -328,51 +335,73 @@ impl<A> Open<A> {
     }
 }
 
+impl<M, A, F> Shell<M, A, F>
+where
+    A: App<M>,
+    F: FnOnce(&mut Context, EventLoopProxy<M>) -> Result<A, Box<dyn std::error::Error>>,
+{
+    fn fail(&mut self, event_loop: &ActiveEventLoop, why: Error) {
+        #[cfg(target_arch = "wasm32")]
+        crate::browser::tell(&why);
+        self.failed = Some(why);
+        event_loop.exit();
+    }
+
+    /// Makes the program, once the GPU is there.
+    fn arrive(&mut self, event_loop: &ActiveEventLoop) {
+        let Some(opened) = self.opening.as_ref().and_then(Opening::take) else {
+            return;
+        };
+        self.opening = None;
+        let (gpu, mut pane) = match opened {
+            Ok(opened) => opened,
+            Err(e) => return self.fail(event_loop, e),
+        };
+        if cfg!(windows) && self.setup.window.visible {
+            pane.show_when_drawn();
+        }
+        let mut cx = Context {
+            gpu,
+            pane,
+            pace: Pace::new(Instant::now()),
+            shape: None,
+            exit: false,
+        };
+        let make = self.make.take().expect("the GPU arrives once");
+        match make(&mut cx, self.proxy.clone()) {
+            Ok(app) => self.open.insert(Open { app, cx }).settle(event_loop),
+            Err(e) => self.fail(event_loop, Error::App(e)),
+        }
+    }
+}
+
 impl<M, A, F> ApplicationHandler<M> for Shell<M, A, F>
 where
     A: App<M>,
     F: FnOnce(&mut Context, EventLoopProxy<M>) -> Result<A, Box<dyn std::error::Error>>,
 {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
-        let Some(make) = self.make.take() else {
+        if self.make.is_none() || self.opening.is_some() {
             return;
-        };
+        }
         // On Windows the window appears with its first picture, and not the
         // white it is painted before it.
         let visible = self.setup.window.visible;
         let hidden = visible && cfg!(windows);
-        let opened = event_loop
-            .create_window(self.setup.window.clone().with_visible(visible && !hidden))
-            .map_err(Error::Window)
-            .and_then(|window| Gpu::open(event_loop, Arc::new(window)));
-        match opened {
-            Ok((gpu, mut pane)) => {
-                if hidden {
-                    pane.show_when_drawn();
-                }
-                let mut cx = Context {
-                    gpu,
-                    pane,
-                    pace: Pace::new(Instant::now()),
-                    shape: None,
-                    exit: false,
-                };
-                match make(&mut cx, self.proxy.clone()) {
-                    Ok(app) => self.open.insert(Open { app, cx }).settle(event_loop),
-                    Err(e) => {
-                        self.failed = Some(Error::App(e));
-                        event_loop.exit();
-                    }
-                }
+        let attributes = self.setup.window.clone().with_visible(visible && !hidden);
+        #[cfg(target_arch = "wasm32")]
+        let attributes = crate::browser::filling(attributes);
+        match event_loop.create_window(attributes) {
+            Ok(window) => {
+                self.opening = Some(Gpu::begin(event_loop, Arc::new(window)));
+                self.arrive(event_loop);
             }
-            Err(e) => {
-                self.failed = Some(e);
-                event_loop.exit();
-            }
+            Err(e) => self.fail(event_loop, Error::Window(e)),
         }
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
+        self.arrive(event_loop);
         let Some(open) = &mut self.open else { return };
         match &event {
             WindowEvent::RedrawRequested => open.frame(),
@@ -401,9 +430,7 @@ where
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         let Some(open) = &mut self.open else { return };
         if open.cx.gpu.is_lost() {
-            self.failed = Some(Error::Lost);
-            event_loop.exit();
-            return;
+            return self.fail(event_loop, Error::Lost);
         }
         open.app.turn(&mut open.cx);
         open.settle(event_loop);

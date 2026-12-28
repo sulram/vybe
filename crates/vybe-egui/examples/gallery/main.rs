@@ -960,7 +960,7 @@ impl Gallery {
                 ui.end_row();
 
                 ui.label("hint");
-                ui.horizontal(|ui| {
+                ui.vertical(|ui| {
                     // As the pointer over a control shows it.
                     let pull = egui::KeyboardShortcut::new(egui::Modifiers::NONE, egui::Key::P);
                     egui::Frame::popup(ui.style()).show(ui, |ui| {
@@ -1457,6 +1457,8 @@ fn pictures(folder: &std::path::Path) -> Result<(), String> {
 }
 
 fn main() -> Result<(), String> {
+    #[cfg(target_arch = "wasm32")]
+    console_error_panic_hook::set_once();
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         [] => {

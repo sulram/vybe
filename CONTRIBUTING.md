@@ -5,6 +5,7 @@ How the crates are cut, and the terms: [ARCHITECTURE.md](docs/ARCHITECTURE.md). 
 ## Commands
 
 - A sketch: `cargo run --release -p vybe-sketch --example particles_river`
+- In a browser: `cargo web -p vybe-egui --example gallery` ([what it needs](crates/vybe-window/README.md#in-a-browser))
 - A patch: `cargo run -p vybe-cli -- run crates/vybe-sketch/examples/patches/hello/hello.vy`; it follows the file as you save
 - The controls: `cargo run -p vybe-egui --example gallery`
 - A picture with no window: `VYBE_RENDER="at=2.5 size=500x500 out=frames"` before any sketch, or `vybe render x.vy --at 2s --out frames/`

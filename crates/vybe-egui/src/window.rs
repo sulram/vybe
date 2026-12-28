@@ -7,11 +7,11 @@
 //! pace, and they share the device, the fonts and the pictures.
 
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use egui::{OrderedViewportIdMap, ViewportId, ViewportOutput};
 pub use vybe_window::Error;
-use vybe_window::{Gpu, Pane, RETRY};
+use vybe_window::{Gpu, Instant, Opening, Pane, RETRY};
 use winit::application::ApplicationHandler;
 use winit::event::{StartCause, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
@@ -40,6 +40,8 @@ struct App<F> {
     title: String,
     size: [f32; 2],
     ui: F,
+    /// The GPU, until it is there: at once, but in a browser.
+    opening: Option<Opening>,
     shared: Option<Shared>,
     /// The first is the program's: the others close with it.
     windows: Vec<Shown>,
@@ -49,11 +51,15 @@ struct App<F> {
 /// Opens a window of `size` points and draws `ui` in it until it closes. It
 /// draws when an event comes or egui asks, so a still window costs nothing. On
 /// macOS, `Quit` in the menu ends the process before this returns.
+///
+/// In a browser, by `cargo web`, it fills the page and never returns, and the other windows of the
+/// program are drawn inside this one.
 pub fn run(title: &str, size: [f32; 2], ui: impl FnMut(&mut egui::Ui)) -> Result<(), Error> {
     let mut app = App {
         title: title.to_string(),
         size,
         ui,
+        opening: None,
         shared: None,
         windows: Vec::new(),
         failed: None,
@@ -77,6 +83,36 @@ impl Shown {
 }
 
 impl<F: FnMut(&mut egui::Ui)> App<F> {
+    fn fail(&mut self, event_loop: &ActiveEventLoop, why: Error) {
+        #[cfg(target_arch = "wasm32")]
+        vybe_window::tell(&why);
+        self.failed = Some(why);
+        event_loop.exit();
+    }
+
+    /// Makes the interface, once the GPU is there.
+    fn arrive(&mut self, event_loop: &ActiveEventLoop) {
+        let Some(opened) = self.opening.as_ref().and_then(Opening::take) else {
+            return;
+        };
+        self.opening = None;
+        match opened {
+            Ok((gpu, mut pane)) => {
+                if cfg!(windows) {
+                    pane.show_when_drawn();
+                }
+                let panel = Panel::new(&gpu.device, pane.format(), pane.window());
+                // A viewport is a window of the system, not one drawn in this.
+                // A browser has one window, and draws them in it.
+                let embed = cfg!(target_arch = "wasm32");
+                panel.ctx().set_embed_viewports(embed);
+                self.shared = Some(Shared { gpu, panel });
+                self.windows.push(Shown::new(ViewportId::ROOT, pane));
+            }
+            Err(e) => self.fail(event_loop, e),
+        }
+    }
+
     /// Draws one window, and says what egui asks of them all.
     fn frame(&mut self, at: usize) -> Option<OrderedViewportIdMap<ViewportOutput>> {
         let (Some(Shared { gpu, panel }), Some(shown)) =
@@ -88,7 +124,7 @@ impl<F: FnMut(&mut egui::Ui)> App<F> {
             shown.next = Some(Instant::now() + RETRY);
             return None;
         };
-        let view = picture.texture.create_view(&Default::default());
+        let view = shown.pane.view(&picture);
         let mut encoder = gpu.device.create_command_encoder(&Default::default());
         let asked = panel.frame_in(
             shown.id,
@@ -179,7 +215,7 @@ impl<F: FnMut(&mut egui::Ui)> App<F> {
 
 impl<F: FnMut(&mut egui::Ui)> ApplicationHandler for App<F> {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
-        if self.shared.is_some() {
+        if self.shared.is_some() || self.opening.is_some() {
             return;
         }
         let attributes = Window::default_attributes()
@@ -188,25 +224,14 @@ impl<F: FnMut(&mut egui::Ui)> ApplicationHandler for App<F> {
             // On Windows it appears with its first picture, not the white
             // it is painted before it.
             .with_visible(!cfg!(windows));
-        let opened = event_loop
-            .create_window(attributes)
-            .map_err(Error::Window)
-            .and_then(|window| Gpu::open(event_loop, Arc::new(window)));
-        match opened {
-            Ok((gpu, mut pane)) => {
-                if cfg!(windows) {
-                    pane.show_when_drawn();
-                }
-                let panel = Panel::new(&gpu.device, pane.format(), pane.window());
-                // A viewport is a window of the system, not one drawn in this.
-                panel.ctx().set_embed_viewports(false);
-                self.shared = Some(Shared { gpu, panel });
-                self.windows.push(Shown::new(ViewportId::ROOT, pane));
+        #[cfg(target_arch = "wasm32")]
+        let attributes = vybe_window::filling(attributes);
+        match event_loop.create_window(attributes) {
+            Ok(window) => {
+                self.opening = Some(Gpu::begin(event_loop, Arc::new(window)));
+                self.arrive(event_loop);
             }
-            Err(e) => {
-                self.failed = Some(e);
-                event_loop.exit();
-            }
+            Err(e) => self.fail(event_loop, Error::Window(e)),
         }
     }
 
@@ -222,6 +247,7 @@ impl<F: FnMut(&mut egui::Ui)> ApplicationHandler for App<F> {
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
+        self.arrive(event_loop);
         let found = (self.windows.iter()).position(|window| window.pane.window().id() == id);
         let (Some(at), Some(Shared { gpu, panel })) = (found, &mut self.shared) else {
             return;
@@ -246,8 +272,7 @@ impl<F: FnMut(&mut egui::Ui)> ApplicationHandler for App<F> {
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         if self.shared.as_ref().is_some_and(|s| s.gpu.is_lost()) {
-            self.failed = Some(Error::Lost);
-            event_loop.exit();
+            self.fail(event_loop, Error::Lost);
         }
         // A hidden window is asked for no picture: its first is drawn here.
         while let Some(at) = (self.windows.iter()).position(|w| w.pane.hidden_until_drawn()) {

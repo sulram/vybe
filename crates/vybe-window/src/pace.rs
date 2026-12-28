@@ -1,7 +1,9 @@
 //! When the next frame is due, and how fast they go: the part of the loop that
 //! needs no window, and is tested without one.
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
+
+use web_time::Instant;
 
 use crate::pane::RETRY;
 

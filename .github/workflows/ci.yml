@@ -59,3 +59,18 @@ jobs:
         run: cargo clippy -p vybe-core -p vybe-window -p vybe-sketch -p vybe-egui -p vybe-io --all-targets --all-features
       - name: Test
         run: cargo test -p vybe-core -p vybe-window -p vybe-sketch -p vybe-egui -p vybe-io --all-features
+
+  web:
+    name: Browser
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - name: Clippy
+        run: |
+          cargo clippy --target wasm32-unknown-unknown -p vybe-core -p vybe-window -p vybe-egui
+          cargo clippy --target wasm32-unknown-unknown -p vybe-egui --example gallery

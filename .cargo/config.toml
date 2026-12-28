@@ -1,0 +1,6 @@
+# `cargo web` is `cargo run` in a browser: `cargo web -p vybe-egui --example gallery`.
+[alias]
+web = "run --target wasm32-unknown-unknown"
+
+[target.wasm32-unknown-unknown]
+runner = "scripts/web.py"
