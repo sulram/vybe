@@ -30,7 +30,15 @@ pub fn follow_address(window: Arc<Window>) {
 /// Says on the page, and in its console, what `run` has nobody to return to.
 pub fn tell(why: &crate::Error) {
     web_sys::console::error_1(&why.to_string().into());
-    stop(&why.to_string());
+    // One the person can do something about.
+    let help = match why {
+        crate::Error::Device(_) if !has_webgpu() => {
+            "\n\nThis browser has no WebGPU here. Try a recent Chrome or Edge, with \
+             hardware acceleration on, at an https address or on this same machine."
+        }
+        _ => "",
+    };
+    stop(&format!("{why}{help}"));
 }
 
 /// Says that the picture is drawn by the processor, which no fault shows and is
@@ -53,16 +61,8 @@ fn tell_panics() {
 }
 
 fn stop(why: &str) {
-    // The commonest cause, and one the person can do something about.
-    let help = match has_webgpu() {
-        true => "",
-        false => {
-            "\n\nThis browser has no WebGPU here. Try a recent Chrome or Edge, with \
-             hardware acceleration on, at an https address or on this same machine."
-        }
-    };
     let style = "inset: 0; display: grid; place-content: center; padding: 32px;";
-    note(&format!("{why}{help}"), style, "");
+    note(why, style, "");
 }
 
 fn has_webgpu() -> bool {

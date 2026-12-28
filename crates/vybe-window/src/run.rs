@@ -12,6 +12,7 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy}
 use winit::monitor::MonitorHandle;
 use winit::window::{Fullscreen, Window, WindowAttributes, WindowId};
 
+use crate::menu::{Menu, Shown};
 use crate::pace::{Next, Pace};
 use crate::pane::{Error, Gpu, Opening, Pane};
 use crate::screen;
@@ -56,6 +57,8 @@ pub struct Context {
     /// picture of it is held loses it.
     shape: Option<Shape>,
     exit: bool,
+    /// The menu bar, there while it is kept.
+    menu: Option<Shown>,
 }
 
 impl Context {
@@ -130,6 +133,16 @@ impl Context {
         self.set_fullscreen(!self.is_fullscreen());
     }
 
+    /// Gives the program its menu bar on macOS, in place of the plain one every
+    /// program has there. The proxy is that of [`Setup::run_with`], and what is
+    /// chosen comes to [`App::message`].
+    pub fn set_menu<M>(&mut self, menu: Menu<M>, proxy: &EventLoopProxy<M>)
+    where
+        M: Clone + Send + Sync + 'static,
+    {
+        self.menu = Some(menu.show(proxy));
+    }
+
     /// Closes the window, and the loop ends.
     pub fn exit(&mut self) {
         self.exit = true;
@@ -175,8 +188,6 @@ fn encoder(gpu: &Gpu) -> wgpu::CommandEncoder {
 pub struct Setup {
     window: WindowAttributes,
     every: Option<Duration>,
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-    own_menu: bool,
 }
 
 impl Setup {
@@ -184,7 +195,6 @@ impl Setup {
         Self {
             window: Window::default_attributes().with_title(title),
             every: None,
-            own_menu: false,
         }
     }
 
@@ -221,13 +231,6 @@ impl Setup {
         self
     }
 
-    /// The program brings its own menu bar on macOS, in place of the one every
-    /// program is given there.
-    pub fn own_menu(mut self) -> Self {
-        self.own_menu = true;
-        self
-    }
-
     /// Opens the window, makes the program once there is a device to draw with,
     /// and returns when the window closes.
     ///
@@ -254,13 +257,9 @@ impl Setup {
         self,
         make: impl FnOnce(&mut Context, EventLoopProxy<M>) -> Result<A, Box<dyn std::error::Error>>,
     ) -> Result<(), Error> {
-        let mut builder = EventLoop::<M>::with_user_event();
-        #[cfg(target_os = "macos")]
-        if self.own_menu {
-            use winit::platform::macos::EventLoopBuilderExtMacOS;
-            builder.with_default_menu(false);
-        }
-        let events = builder.build().map_err(Error::Loop)?;
+        let events = EventLoop::<M>::with_user_event()
+            .build()
+            .map_err(Error::Loop)?;
         let mut shell = Shell {
             proxy: events.create_proxy(),
             make: Some(make),
@@ -366,6 +365,7 @@ where
             pace: Pace::new(Instant::now()),
             shape: None,
             exit: false,
+            menu: None,
         };
         let make = self.make.take().expect("the GPU arrives once");
         match make(&mut cx, self.proxy.clone()) {

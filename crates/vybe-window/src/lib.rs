@@ -8,6 +8,7 @@
 //! - [`screens`], [`place`] and [`cover`]: a window on a chosen screen, for a show.
 //! - [`attach_console`]: on Windows, the terminal of a program made for windows.
 //! - [`with_icon`] and [`Setup::icon`]: a window's icon on Windows and Linux.
+//! - [`Menu`]: the menu bar macOS keeps at the top of the screen.
 //! - [`Setup`] and [`App`]: one window and its loop. The program says what a
 //!   frame holds and when it needs [another](Next); the loop asks for the frame,
 //!   presents it, and rests while nobody sees the window.
@@ -24,6 +25,7 @@ mod address;
 mod browser;
 mod console;
 mod icon;
+mod menu;
 mod pace;
 mod pane;
 mod run;
@@ -34,6 +36,7 @@ pub use address::{address, go_to, params, restate};
 pub use browser::{filling, tell};
 pub use console::attach_console;
 pub use icon::{icon, with_icon};
+pub use menu::{Lines, Menu, Shown};
 pub use pace::Next;
 pub use pane::{Error, Gpu, Opening, Pane, RETRY};
 pub use run::{App, Context, Frame, Setup};

@@ -43,6 +43,7 @@ fn main() -> Result<(), Error> {
 - **`Frame::dt` is a tenth of a second at the most**, so what moves by it does not jump when the window comes back.
 - **Full screen is asked of `Context`** and done after the call: a window that changes size while a picture of it is held loses the picture.
 - **What fails comes back from `run`** as an `Error` to show: no window, no GPU, a program that could not be made, a GPU that went away.
+- **The menu bar of macOS is a `Menu`**, given to `Context::set_menu`: the name of the program, what its `About` opens, and lists of lines with their keys. What is chosen comes to `message`. A program without one has the system's, whose `About` knows nothing of the program.
 - **What is done at the end goes in the program's `Drop`.** On macOS, `Quit` in the menu ends the process inside `run`, after it drops the program.
 
 An interface goes over the picture with its own calls, here `vybe-egui`:
@@ -91,6 +92,7 @@ It asks for `rustup target add wasm32-unknown-unknown`, once. What differs there
 - The size is the page's: `Setup::size` and `least` are for a desktop.
 - There is one window and one screen.
 - A browser gives WebGPU, and with it compute shaders, only at an `https` address or on the same machine: a phone at `--lan` draws with WebGL2.
+- An iPhone from iOS 27 on runs a page at an `http` address without compiling it, some thirty times slower ([WebKit](https://bugs.webkit.org/show_bug.cgi?id=324968)). `--lan` shows there whether a program works; how fast it is, only an `https` address does, such as the one `tailscale serve --bg --https=10443 http://127.0.0.1:<port>` gives to your own devices.
 - `std::time::Instant` stops the program: use `vybe_window::Instant`, the same one on a desktop.
 - There is no disk and no thread.
 
