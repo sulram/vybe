@@ -4,7 +4,7 @@
 //! - `cargo run --example gallery` opens the window, and `-- cycle` after it
 //!   opens it at a page.
 //! - `cargo web --example gallery` opens it in a browser, each page at an address
-//!   of its own: `#cycle`.
+//!   of its own: `#cycle`, or `#showcase?palette=ember&wind=1.2`.
 //! - `cargo run --example gallery -- --png <folder>` writes a picture of each
 //!   page, to compare before and after a change of the theme.
 
@@ -83,6 +83,8 @@ impl Page {
 
 struct Gallery {
     page: Page,
+    /// The address last read or written.
+    at: Option<String>,
     showcase: Showcase,
     enabled: bool,
     name: String,
@@ -159,6 +161,7 @@ impl Gallery {
         let used = used();
         Self {
             page: Page::Showcase,
+            at: None,
             showcase: Showcase::new(),
             enabled: true,
             name: "left".to_string(),
@@ -198,14 +201,36 @@ impl Gallery {
     }
 
     /// The interface at the address the person is at, which follows the page they
-    /// choose.
+    /// choose and what they set on the showcase.
     fn at_address(&mut self, ui: &mut egui::Ui) {
-        let asked = Page::at(&vybe_window::address());
-        self.page = asked;
-        self.ui(ui);
-        if self.page != asked {
-            vybe_window::go_to(&self.page.address());
+        let now = vybe_window::address();
+        if self.at.as_ref() != Some(&now) {
+            self.page = Page::at(&now);
+            if self.page == Page::Showcase {
+                self.showcase.read(vybe_window::params(&now));
+            }
+            self.at = Some(now);
         }
+        let asked = self.page;
+        self.ui(ui);
+        let held = ui.input(|input| input.pointer.any_down());
+        if self.page != asked {
+            vybe_window::go_to(&self.address());
+        } else if self.page == Page::Showcase && !held && self.at != Some(self.address()) {
+            vybe_window::restate(&self.address());
+        } else {
+            return;
+        }
+        self.at = Some(vybe_window::address());
+    }
+
+    fn address(&self) -> String {
+        let said = match self.page {
+            Page::Showcase => self.showcase.params(),
+            _ => String::new(),
+        };
+        let mark = if said.is_empty() { "" } else { "?" };
+        format!("{}{mark}{said}", self.page.address())
     }
 
     fn ui(&mut self, ui: &mut egui::Ui) {
@@ -1487,7 +1512,7 @@ fn pictures(folder: &std::path::Path) -> Result<(), String> {
     Ok(())
 }
 
-const USAGE: &str = "usage: gallery [<page> | --png <folder>]";
+const USAGE: &str = "usage: gallery [<page>[?<settings>] | --png <folder>]";
 
 fn main() -> Result<(), String> {
     #[cfg(target_arch = "wasm32")]
@@ -1497,11 +1522,12 @@ fn main() -> Result<(), String> {
         ["--png", folder] => pictures(folder.as_ref()),
         [] | [_] => {
             if let [page] = &args[..] {
+                let name = page.split('?').next().unwrap_or_default();
                 if !PAGES
                     .iter()
-                    .any(|(_, name)| name.eq_ignore_ascii_case(page))
+                    .any(|(_, page)| page.eq_ignore_ascii_case(name))
                 {
-                    return Err(format!("no page {page}; {USAGE}"));
+                    return Err(format!("no page {name}; {USAGE}"));
                 }
                 vybe_window::go_to(page);
             }
@@ -1516,6 +1542,20 @@ fn main() -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_link_to_the_showcase_says_what_was_set() {
+        let after = |address: &str| {
+            let mut showcase = Showcase::new();
+            showcase.read(vybe_window::params(address));
+            showcase.params()
+        };
+        assert_eq!(after("showcase"), "");
+        let set = "palette=ember&wind=1.2&lines=40&small=0.3,-0.125,0.2&hide=dots,large";
+        assert_eq!(after(&format!("showcase?{set}")), set);
+        let wrong = "palette=none&wind=nan&swell=&lines=-3&width=99&small=x&other=1";
+        assert_eq!(after(&format!("showcase?{wrong}")), "width=4");
+    }
 
     #[test]
     fn every_page_is_found_at_its_address() {

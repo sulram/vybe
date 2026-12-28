@@ -32,5 +32,43 @@ pub fn go_to(address: &str) {
     address.clone_into(&mut KEPT.lock().unwrap_or_else(|e| e.into_inner()));
 }
 
+/// Says the same place in other words, as a setting changes: the browser's back
+/// skips it. Call it when a control is let go, and not all along a drag, which a
+/// browser may refuse.
+pub fn restate(address: &str) {
+    #[cfg(target_arch = "wasm32")]
+    if let Some(history) = web_sys::window().and_then(|page| page.history().ok()) {
+        let (state, url) = (wasm_bindgen::JsValue::NULL, format!("#{address}"));
+        let _ = history.replace_state_with_url(&state, "", Some(&url));
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    go_to(address);
+}
+
+/// The names and values after the `?` of an address, as they are written:
+/// `river?wind=0.6&lines=84` gives `wind` and `lines`.
+pub fn params(address: &str) -> impl Iterator<Item = (&str, &str)> {
+    let said = address.split_once('?').map_or("", |(_, said)| said);
+    said.split('&')
+        .filter(|pair| !pair.is_empty())
+        .map(|pair| pair.split_once('=').unwrap_or((pair, "")))
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 static KEPT: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn params_are_what_follows_the_question_mark() {
+        let read = |address| params(address).collect::<Vec<_>>();
+        assert_eq!(read("river"), []);
+        assert_eq!(read("river?"), []);
+        assert_eq!(
+            read("river?wind=0.6&still"),
+            [("wind", "0.6"), ("still", "")]
+        );
+    }
+}

@@ -106,6 +106,83 @@ impl Showcase {
         }
     }
 
+    /// What makes the picture, as an address says it. The water's moment and
+    /// whether it runs are not part of it.
+    fn said(&self) -> Vec<(&'static str, String)> {
+        let short = |value: f32| ((value * 1000.0).round() / 1000.0).to_string();
+        let mut said = vec![
+            ("palette", PALETTES[self.palette].0.to_lowercase()),
+            ("wind", short(self.wind)),
+            ("swell", short(self.water.swell)),
+            ("lines", self.lines.to_string()),
+            ("width", short(self.width)),
+        ];
+        let mut hidden = Vec::new();
+        hidden.extend((!self.lines_shown).then_some("lines"));
+        hidden.extend((!self.dots_shown).then_some("dots"));
+        for stone in &self.water.stones {
+            let place = [stone.at.x, stone.at.y, stone.radius].map(short);
+            said.push((stone.name, place.join(",")));
+            hidden.extend((!stone.shown).then_some(stone.name));
+        }
+        said.push(("hide", hidden.join(",")));
+        said
+    }
+
+    /// Only what is not as the page starts, so that a link is short.
+    pub fn params(&self) -> String {
+        let (said, start) = (self.said(), Self::new().said());
+        let changed = said.iter().zip(&start).filter(|(now, then)| now != then);
+        let pairs = changed.map(|((name, value), _)| format!("{name}={value}"));
+        pairs.collect::<Vec<_>>().join("&")
+    }
+
+    /// Takes what an address says, and the start for the rest. Anyone writes an
+    /// address: what is not understood is left out, and a number is kept within
+    /// what its control allows.
+    pub fn read<'a>(&mut self, params: impl Iterator<Item = (&'a str, &'a str)>) {
+        let (time, playing) = (self.water.time, self.playing);
+        *self = Self::new();
+        (self.water.time, self.playing) = (time, playing);
+        let number = |said: &str| said.parse::<f32>().ok().filter(|n| n.is_finite());
+        let set = |value: &mut f32, said: &str, least: f32, most: f32| {
+            if let Some(n) = number(said) {
+                *value = n.clamp(least, most);
+            }
+        };
+        for (name, said) in params {
+            match name {
+                "palette" => {
+                    let named = |(name, _): &(&str, _)| name.eq_ignore_ascii_case(said);
+                    self.palette = PALETTES.iter().position(named).unwrap_or(self.palette);
+                }
+                "wind" => set(&mut self.wind, said, 0.0, 1.5),
+                "swell" => set(&mut self.water.swell, said, 0.0, 0.5),
+                "lines" => self.lines = said.parse().unwrap_or(self.lines).clamp(12, 140),
+                "width" => set(&mut self.width, said, 0.5, 4.0),
+                "hide" => {
+                    for hidden in said.split(',') {
+                        self.lines_shown &= hidden != "lines";
+                        self.dots_shown &= hidden != "dots";
+                        for stone in &mut self.water.stones {
+                            stone.shown &= hidden != stone.name;
+                        }
+                    }
+                }
+                _ => {
+                    let mut stones = self.water.stones.iter_mut();
+                    if let Some(stone) = stones.find(|stone| stone.name == name) {
+                        let mut place = said.split(',');
+                        let mut next = || place.next().unwrap_or_default();
+                        set(&mut stone.at.x, next(), -2.0, 2.0);
+                        set(&mut stone.at.y, next(), -2.0, 2.0);
+                        set(&mut stone.radius, next(), 0.03, 0.3);
+                    }
+                }
+            }
+        }
+    }
+
     /// Draws the page. Returns where a toast stands, over the picture, and one
     /// to say, if there is.
     pub fn show(&mut self, ui: &mut egui::Ui) -> (Pos2, Option<Toast>) {

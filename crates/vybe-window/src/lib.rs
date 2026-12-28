@@ -29,7 +29,7 @@ mod pane;
 mod run;
 mod screen;
 
-pub use address::{address, go_to};
+pub use address::{address, go_to, params, restate};
 #[cfg(target_arch = "wasm32")]
 pub use browser::{filling, tell};
 pub use console::attach_console;

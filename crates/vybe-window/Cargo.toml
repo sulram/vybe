@@ -22,4 +22,4 @@ web-time = "1" # the clock: the system's, and in a browser the page's
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen-futures = "0.4" # the GPU opens while the page goes on
 wasm-bindgen = "0.2" # what the page calls back
-web-sys = { version = "0.3", features = ["console", "Location", "Window"] }
+web-sys = { version = "0.3", features = ["console", "History", "Location", "Window"] }
