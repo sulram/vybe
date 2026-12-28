@@ -53,7 +53,7 @@ const BETWEEN: f32 = 12.0;
 pub fn help(ctx: &Context, title: &str, columns: &[&[Group<'_>]], open: &mut bool) {
     const COLUMN: f32 = 362.0;
     const GAP: f32 = 36.0;
-    const SIDES: f32 = 36.0;
+    const SIDES: f32 = 2.0 * theme::SIDE as f32;
     let room = ctx.content_rect().size();
     let count = columns.len().max(1) as f32;
     let whole = COLUMN * count + GAP * (count - 1.0) + SIDES;
@@ -75,8 +75,8 @@ pub fn help(ctx: &Context, title: &str, columns: &[&[Group<'_>]], open: &mut boo
     dialog(ctx, title, width, open, |ui| {
         let mut read = None;
         let inside = Margin {
-            left: 18,
-            right: 18,
+            left: theme::SIDE,
+            right: theme::SIDE,
             top: 14,
             bottom: 0,
         };
@@ -100,7 +100,7 @@ pub fn help(ctx: &Context, title: &str, columns: &[&[Group<'_>]], open: &mut boo
         });
         rule(ui);
         Frame::new()
-            .inner_margin(Margin::symmetric(18, 9))
+            .inner_margin(Margin::symmetric(theme::SIDE, 9))
             .show(ui, |ui| {
                 // Room for the longest, so the window holds still.
                 ui.set_height(if beside { 34.0 } else { 68.0 });

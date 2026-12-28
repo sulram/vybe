@@ -218,12 +218,7 @@ const GAP: f32 = 12.0;
 
 /// Draws the head and turns the section on a click: where it stands, and
 /// whether it was clicked.
-pub(crate) fn head(
-    ui: &mut Ui,
-    state: &mut CollapsingState,
-    section: &Section,
-    card: bool,
-) -> (Rect, bool) {
+fn head(ui: &mut Ui, state: &mut CollapsingState, section: &Section, card: bool) -> (Rect, bool) {
     let height = if card && !section.summary.is_empty() {
         46.0
     } else {

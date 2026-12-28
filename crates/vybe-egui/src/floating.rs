@@ -1,20 +1,19 @@
 //! What floats over the picture: a panel ([`Floating`]), and a window that is
 //! opened to be read and closed ([`dialog`]).
 //!
-//! The panel stands in place of `egui::Window` and its
-//! title bar: the title stands at the left, on the line of what is under it,
-//! and the chevron at the right, as in a [`Section`]. The head is the colour
-//! of the panel. A drag on anything that is not a control moves it, a click
-//! on the head folds it, and it is as tall as what it holds. A program that can
-//! open it again gives it a button that closes it.
+//! Both stand in place of `egui::Window` and its title bar, under one head: the
+//! title at the left, on the line of what is under it, the buttons at the right,
+//! and a [`rule`]. The head is the colour of the rest. A drag on anything that is
+//! not a control moves them, and they are as tall as what they hold. A click on
+//! the head of a panel folds it, and a program that can open it again gives it a
+//! button that closes it.
 
 use egui::collapsing_header::CollapsingState;
 use egui::{
     Align, Align2, Context, Frame, Id, Key, KeyboardShortcut, Layout, Margin, Modifiers, Order,
-    Popup, Rect, Sense, Stroke, Ui, UiBuilder, Window, pos2, vec2,
+    Popup, Rect, Response, Sense, Stroke, TextWrapMode, Ui, UiBuilder, Window, vec2,
 };
 
-use crate::section::{self, Section};
 use crate::widget::{self, Hint, IconButton};
 use crate::{icon, theme};
 
@@ -31,7 +30,7 @@ impl<'a> Floating<'a> {
         Self {
             title,
             at: [12.0, 12.0],
-            width: 320.0,
+            width: 340.0,
             open: None,
         }
     }
@@ -67,7 +66,7 @@ impl<'a> Floating<'a> {
             return None;
         }
         let id = Id::new(title);
-        let frame = Frame::window(&ctx.global_style()).inner_margin(Margin::symmetric(14, 0));
+        let frame = Frame::window(&ctx.global_style()).inner_margin(0);
         Window::new(title)
             .id(id)
             .title_bar(false)
@@ -76,16 +75,32 @@ impl<'a> Floating<'a> {
             .default_width(width)
             .resizable([true, false])
             .show(ctx, |ui| {
-                let inside = ui.spacing().item_spacing;
+                let between = ui.spacing().item_spacing;
                 ui.spacing_mut().item_spacing.y = 0.0;
                 let mut state = CollapsingState::load_with_default_open(ctx, id.with("fold"), true);
-                head(ui, &mut state, title, open);
+                let fold = match state.is_open() {
+                    true => (icon::CHEVRON_UP, "Fold"),
+                    false => (icon::CHEVRON_DOWN, "Unfold"),
+                };
+                let mut folds = false;
+                let head = head(ui, title, |ui| {
+                    if let Some(open) = open {
+                        *open = !close(ui, Hint::new("Close"));
+                    }
+                    folds = ui.add(IconButton::new(fold.0).says(fold.1)).clicked();
+                });
+                if folds || head.clicked() {
+                    state.toggle(ui);
+                }
                 state
                     .show_body_unindented(ui, |ui| {
-                        ui.spacing_mut().item_spacing = inside;
-                        let inner = add(ui);
-                        ui.add_space(12.0);
-                        inner
+                        rule(ui);
+                        let inside = Margin::symmetric(theme::SIDE, 12);
+                        let body = Frame::new().inner_margin(inside).show(ui, |ui| {
+                            ui.spacing_mut().item_spacing = between;
+                            add(ui)
+                        });
+                        body.inner
                     })
                     .map(|shown| shown.inner)
             })?
@@ -93,34 +108,38 @@ impl<'a> Floating<'a> {
     }
 }
 
-/// The head of a section, and at its right the button that closes the panel.
-fn head(ui: &mut Ui, state: &mut CollapsingState, title: &str, open: Option<&mut bool>) {
-    let section = Section::new(title);
-    let Some(open) = open else {
-        section::head(ui, state, &section, false);
-        return;
-    };
-    const SIDE: f32 = 22.0;
-    // The head as tall as with no button, and the button on the chevron's line.
-    let mut left = ui.available_rect_before_wrap();
-    let right = left.right();
-    left.set_right(right - SIDE - 6.0);
-    let shown = ui.scope_builder(UiBuilder::new().max_rect(left), |ui| {
-        section::head(ui, state, &section, false).0
+/// The head of both: the title at the left, and at the right what `buttons` adds,
+/// the first of them at the end.
+fn head(ui: &mut Ui, title: &str, buttons: impl FnOnce(&mut Ui)) -> Response {
+    let side = f32::from(theme::SIDE);
+    let (id, rect) = ui.allocate_space(vec2(ui.available_width(), theme::HEAD));
+    let response = ui.interact(rect, id, Sense::click());
+    // An icon is half its button, so what is seen of it ends where the rows do.
+    let inside = Rect::from_min_max(rect.min + vec2(side, 0.0), rect.max - vec2(side / 2.0, 0.0));
+    let row = Layout::right_to_left(Align::Center);
+    let mut ui = ui.new_child(UiBuilder::new().max_rect(inside).layout(row));
+    ui.spacing_mut().item_spacing.x = 4.0;
+    // The title is part of what is dragged and clicked.
+    ui.style_mut().interaction.selectable_labels = false;
+    buttons(&mut ui);
+    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+        ui.style_mut().wrap_mode = Some(TextWrapMode::Truncate);
+        widget::title(ui, title);
     });
-    let middle = pos2(right - SIDE / 2.0, shown.inner.center().y);
-    let place = Rect::from_center_size(middle, vec2(SIDE, SIDE));
-    let close = ui.put(place, IconButton::new(icon::X).side(SIDE).says("Close"));
-    if Hint::new("Close").over(close).clicked() {
-        *open = false;
-    }
+    response
+}
+
+/// The button that closes: whether it was pressed.
+fn close(ui: &mut Ui, hint: Hint) -> bool {
+    hint.over(ui.add(IconButton::new(icon::X).says("Close")))
+        .clicked()
 }
 
 /// A window of the program's own that is opened to be read and closed: About,
 /// the sheet of [`keys`](crate::keys). It stands in the middle of the program until
 /// it is moved, `width` wide and as tall as what it holds, with the title at
 /// the left and a button at the right that closes it, as Esc does. `add` gives
-/// its own margins, so a [`rule`] in it can cross the whole window.
+/// its own margins, [`theme::SIDE`] at the sides, so a [`rule`] in it can cross the whole window.
 pub fn dialog(ctx: &Context, title: &str, width: f32, open: &mut bool, add: impl FnOnce(&mut Ui)) {
     const ESCAPE: KeyboardShortcut = KeyboardShortcut::new(Modifiers::NONE, Key::Escape);
     // A menu or a field has Esc first.
@@ -141,22 +160,10 @@ pub fn dialog(ctx: &Context, title: &str, width: f32, open: &mut bool, add: impl
         .show(ctx, |ui| {
             ui.set_width(width);
             ui.spacing_mut().item_spacing.y = 0.0;
-            let head = Margin {
-                left: 18,
-                right: 10,
-                top: 10,
-                bottom: 10,
-            };
-            Frame::new().inner_margin(head).show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    widget::title(ui, title);
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        let close = ui.add(IconButton::new(icon::X).says("Close"));
-                        if Hint::new("Close").keys(ESCAPE).over(close).clicked() {
-                            *open = false;
-                        }
-                    });
-                });
+            head(ui, title, |ui| {
+                if close(ui, Hint::new("Close").keys(ESCAPE)) {
+                    *open = false;
+                }
             });
             rule(ui);
             add(ui);
@@ -178,7 +185,7 @@ pub fn rule(ui: &mut Ui) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use egui::{Event, PointerButton, Pos2, RawInput};
+    use egui::{Event, PointerButton, Pos2, RawInput, pos2};
 
     fn frame(ctx: &Context, time: f64, events: Vec<Event>) -> Rect {
         let input = RawInput {
@@ -262,7 +269,7 @@ mod tests {
         let corner = rect.unwrap().right_top();
         // The chevron folds it and does not close it, and opens it again.
         let mut click = |x: f32, time: f64| {
-            let at = corner + vec2(x, 21.0);
+            let at = corner + vec2(x, 24.0);
             frame(time, vec![Event::PointerMoved(at)]);
             frame(time + 0.1, vec![button(at, true)]);
             frame(time + 0.2, vec![button(at, false)]);

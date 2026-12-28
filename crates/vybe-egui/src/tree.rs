@@ -237,7 +237,11 @@ impl<'a> Tree<'a> {
             let cell = Rect::from_min_size(pos2(x, rect.top()), vec2(ARROW, HEIGHT));
             let arrow = ui.interact(cell, id.with("arrow"), Sense::click());
             let open = !kept.closed.contains(&row.name);
-            let shape = if open { icon::OPENED } else { icon::CLOSED };
+            let shape = if open {
+                icon::CHEVRON_DOWN
+            } else {
+                icon::CHEVRON_RIGHT
+            };
             let colour = match arrow.hovered() {
                 true => theme::TEXT,
                 false => theme::TEXT_MUTED,

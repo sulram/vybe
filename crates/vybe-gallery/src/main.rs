@@ -573,7 +573,7 @@ impl Gallery {
             let mut second = self.second.lock().unwrap();
             let mut open = true;
             let panel = Floating::new("A second window").at([420.0, 240.0]);
-            let panel = panel.width(330.0).open(&mut open);
+            let panel = panel.width(352.0).open(&mut open);
             panel.show(ctx, |ui| shared(ui, &mut second));
             second.open = open;
             return;

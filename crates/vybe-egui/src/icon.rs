@@ -20,8 +20,9 @@ macro_rules! icons {
 icons! {
     CHECK = "\u{e06c}";
     CIRCLE_CHECK = "\u{e07c}";
-    CLOSED = "\u{e06f}";
-    OPENED = "\u{e06d}";
+    CHEVRON_RIGHT = "\u{e06f}";
+    CHEVRON_DOWN = "\u{e06d}";
+    CHEVRON_UP = "\u{e070}";
     COPY = "\u{e09e}";
     WARNING = "\u{e193}";
     ERROR = "\u{e084}";
