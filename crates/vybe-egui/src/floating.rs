@@ -11,9 +11,10 @@
 use egui::collapsing_header::CollapsingState;
 use egui::{
     Align, Align2, Context, Frame, Id, Key, KeyboardShortcut, Layout, Margin, Modifiers, Order,
-    Popup, Rect, Response, Sense, Stroke, TextWrapMode, Ui, UiBuilder, Window, vec2,
+    Popup, Rect, Response, ScrollArea, Sense, Stroke, TextWrapMode, Ui, UiBuilder, Window, vec2,
 };
 
+use crate::glide::glide;
 use crate::widget::{self, Hint, IconButton};
 use crate::{icon, theme};
 
@@ -137,10 +138,14 @@ fn close(ui: &mut Ui, hint: Hint) -> bool {
 
 /// A window of the program's own that is opened to be read and closed: About,
 /// the sheet of [`keys`](crate::keys). It stands in the middle of the program until
-/// it is moved, `width` wide and as tall as what it holds, with the title at
-/// the left and a button at the right that closes it, as Esc does. `add` gives
-/// its own margins, [`theme::SIDE`] at the sides, so a [`rule`] in it can cross the whole window.
+/// it is moved, `width` wide and as tall as what it holds. In a program with less room
+/// it is as wide as fits, and what is taller scrolls under the head, by a finger too.
+/// The title is at the left, and at the right a button that closes it, as Esc does.
+/// `add` gives its own margins, [`theme::SIDE`] at the sides, so a [`rule`] in it can
+/// cross the whole window.
 pub fn dialog(ctx: &Context, title: &str, width: f32, open: &mut bool, add: impl FnOnce(&mut Ui)) {
+    /// Between it and the edge of the program, at the least.
+    const EDGE: f32 = 12.0;
     const ESCAPE: KeyboardShortcut = KeyboardShortcut::new(Modifiers::NONE, Key::Escape);
     // A menu or a field has Esc first.
     let free = !Popup::is_any_open(ctx) && !ctx.egui_wants_keyboard_input();
@@ -149,16 +154,27 @@ pub fn dialog(ctx: &Context, title: &str, width: f32, open: &mut bool, add: impl
         return;
     }
     let frame = Frame::window(&ctx.global_style()).inner_margin(0);
-    let shown = Window::new(title)
-        .id(Id::new(title))
+    let id = Id::new(title);
+    let room = ctx.content_rect();
+    let most = (room.size() - vec2(EDGE, EDGE) * 2.0).max(vec2(80.0, 2.0 * theme::HEAD));
+    // A program that changed its size, as a phone that was turned, has another middle.
+    let last = ctx.data(|data| data.get_temp::<Rect>(id));
+    let turned = last.is_some_and(|last| last != room);
+    ctx.data_mut(|data| data.insert_temp(id, room));
+    let mut window = Window::new(title);
+    if turned {
+        window = window.current_pos(room.center());
+    }
+    let shown = window
+        .id(id)
         .order(Order::Foreground)
         .title_bar(false)
         .resizable(false)
         .frame(frame)
         .pivot(Align2::CENTER_CENTER)
-        .default_pos(ctx.content_rect().center())
+        .default_pos(room.center())
         .show(ctx, |ui| {
-            ui.set_width(width);
+            ui.set_width(width.min(most.x));
             ui.spacing_mut().item_spacing.y = 0.0;
             head(ui, title, |ui| {
                 if close(ui, Hint::new("Close").keys(ESCAPE)) {
@@ -166,12 +182,54 @@ pub fn dialog(ctx: &Context, title: &str, width: f32, open: &mut bool, add: impl
                 }
             });
             rule(ui);
-            add(ui);
+            let area = ScrollArea::vertical()
+                .auto_shrink([false, true])
+                .max_height(most.y - theme::HEAD - 1.0);
+            glide(ui, [false, true], area, add);
         });
     // Over the notes of the program; a menu opens over it.
     if let Some(shown) = shown.filter(|_| !Popup::is_any_open(ctx)) {
         ctx.move_to_top(shown.response.layer_id);
     }
+}
+
+/// How much of a sign over the picture is seen while the pointer is elsewhere.
+const QUIET: f32 = 0.6;
+
+/// The ground of a small thing that stays over the picture. It is opaque: seen through,
+/// how well its signs read would be up to the picture.
+pub(crate) fn ground(ui: &Ui, place: Rect) {
+    let edge = Stroke::new(1.0, theme::BORDER_SUBTLE);
+    let inside = egui::StrokeKind::Inside;
+    (ui.painter()).rect(place, 6.0, theme::SURFACE_RAISED, edge, inside);
+}
+
+/// A few buttons that stay over the picture, in `place`, which `add` fills. Their signs
+/// are quiet, and whole under the pointer, on a ground that is opaque: they read the same
+/// over black, over white and over a photograph.
+///
+/// ```
+/// # egui::__run_test_ui(|ui| {
+/// use vybe_egui::{egui, floating, icon, widget::IconButton};
+/// let corner = egui::Rect::from_min_size(ui.max_rect().min, egui::vec2(32.0, 32.0));
+/// let close = floating::over(ui, "close", corner, |ui| {
+///     ui.put(corner, IconButton::new(icon::X).side(32.0).says("Close"))
+/// });
+/// if close.clicked() {
+///     // Close it.
+/// }
+/// # });
+/// ```
+pub fn over<R>(ui: &mut Ui, name: &str, place: Rect, add: impl FnOnce(&mut Ui) -> R) -> R {
+    ground(ui, place);
+    let near = ui.rect_contains_pointer(place);
+    let near = ui.ctx().animate_bool(ui.id().with(name), near);
+    let inside = egui::UiBuilder::new().max_rect(place);
+    let shown = ui.scope_builder(inside, |ui| {
+        ui.multiply_opacity(egui::lerp(QUIET..=1.0, near));
+        add(ui)
+    });
+    shown.inner
 }
 
 /// A thin line across the room `ui` has.
@@ -185,7 +243,7 @@ pub fn rule(ui: &mut Ui) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use egui::{Event, PointerButton, Pos2, RawInput, pos2};
+    use egui::{Color32, Event, PointerButton, Pos2, RawInput, pos2};
 
     fn frame(ctx: &Context, time: f64, events: Vec<Event>) -> Rect {
         let input = RawInput {
@@ -209,6 +267,14 @@ mod tests {
             pressed,
             modifiers: Modifiers::NONE,
         }
+    }
+
+    #[test]
+    fn a_quiet_sign_over_the_picture_reads_as_text_does() {
+        let on = |from: Color32, to: Color32| from.lerp_to_gamma(to, QUIET);
+        let sign = on(theme::SURFACE_RAISED, theme::TEXT);
+        assert!(theme::contrast(sign, theme::SURFACE_RAISED) >= 4.5);
+        assert_eq!(theme::SURFACE_RAISED.a(), 255);
     }
 
     #[test]
@@ -314,5 +380,37 @@ mod tests {
             modifiers: Modifiers::NONE,
         };
         assert!(!frame(5.0, vec![escape]));
+    }
+
+    #[test]
+    fn a_dialog_fits_a_phone_and_stays_in_the_middle_when_it_turns() {
+        let ctx = Context::default();
+        crate::theme::apply(&ctx);
+        let mut time = 0.0;
+        let mut shown = |size: egui::Vec2, tall: f32| {
+            let room = Rect::from_min_size(Pos2::ZERO, size);
+            for _ in 0..6 {
+                time += 1.0;
+                let input = RawInput {
+                    screen_rect: Some(room),
+                    time: Some(time),
+                    ..Default::default()
+                };
+                let _ = ctx.run_ui(input, |ui| {
+                    dialog(ui.ctx(), "About", 420.0, &mut true, |ui| {
+                        ui.allocate_space(vec2(ui.available_width(), tall));
+                    });
+                });
+            }
+            let shown = ctx.memory(|memory| memory.area_rect(Id::new("About")));
+            let shown = shown.unwrap();
+            assert!(room.contains_rect(shown), "{shown} in {room}");
+            let apart = shown.center() - room.center();
+            assert!(apart.length() < 2.0, "{apart}");
+            shown
+        };
+        assert!(shown(vec2(360.0, 800.0), 300.0).width() > 330.0);
+        assert!(shown(vec2(800.0, 360.0), 900.0).height() > 330.0);
+        assert!((shown(vec2(900.0, 900.0), 300.0).width() - 420.0).abs() < 4.0);
     }
 }

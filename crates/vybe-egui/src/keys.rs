@@ -82,7 +82,7 @@ pub fn help(ctx: &Context, title: &str, columns: &[&[Group<'_>]], open: &mut boo
         };
         Frame::new().inner_margin(inside).show(ui, |ui| {
             // What the head, the foot and the edge of the program leave.
-            ui.set_height(height.min((room.y - 150.0).max(120.0)));
+            ui.set_height(height.min((room.y - 180.0).max(120.0)));
             scroll(ui, |ui| {
                 if beside {
                     ui.spacing_mut().item_spacing.x = GAP;
