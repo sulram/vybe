@@ -42,6 +42,8 @@ pub mod knob;
 #[cfg(feature = "theme")]
 pub mod row;
 #[cfg(feature = "theme")]
+pub mod ruler;
+#[cfg(feature = "theme")]
 pub mod scope;
 #[cfg(feature = "theme")]
 pub mod section;
