@@ -10,11 +10,11 @@
 use egui::collapsing_header::CollapsingState;
 use egui::{
     Align, Align2, Context, Frame, Id, Key, KeyboardShortcut, Layout, Margin, Modifiers, Order,
-    Popup, RichText, Sense, Stroke, Ui, Window, vec2,
+    Popup, Sense, Stroke, Ui, Window, vec2,
 };
 
 use crate::section::{self, Section};
-use crate::widget::{Hint, IconButton};
+use crate::widget::{self, Hint, IconButton};
 use crate::{icon, theme};
 
 /// Floats `add` over the picture, `width` wide and with its corner `at` until
@@ -86,7 +86,7 @@ pub fn dialog(ctx: &Context, title: &str, width: f32, open: &mut bool, add: impl
             };
             Frame::new().inner_margin(head).show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    ui.heading(RichText::new(title).color(theme::TEXT));
+                    widget::title(ui, title);
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         let close = ui.add(IconButton::new(icon::X).says("Close"));
                         if Hint::new("Close").keys(ESCAPE).over(close).clicked() {

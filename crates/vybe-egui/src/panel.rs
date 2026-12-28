@@ -54,6 +54,13 @@ impl Panel {
 
     fn context() -> egui::Context {
         let ctx = egui::Context::default();
+        // egui thickens light letters for a mix of the values as they are stored.
+        // This renderer mixes light, which thickens them already: both at once
+        // blur them.
+        ctx.all_styles_mut(|style| {
+            style.visuals.text_options.color_transfer_function =
+                egui::epaint::FontColorTransferFunction::Off;
+        });
         #[cfg(feature = "theme")]
         crate::theme::apply(&ctx);
         ctx

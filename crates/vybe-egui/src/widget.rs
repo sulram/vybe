@@ -360,6 +360,25 @@ impl<'a> Hint<'a> {
     }
 }
 
+/// The title of a page or a panel: in capitals, bold and in the colour of what is
+/// read first. Write the name as it is said.
+pub fn title(ui: &mut Ui, name: &str) -> Response {
+    ui.heading(egui::RichText::new(name.to_uppercase()).color(theme::TEXT))
+}
+
+/// The top of a panel: a title, a mark or a bar, centred in [`theme::HEAD`]. The
+/// heads of panels side by side then stand on one line, whatever each holds. The
+/// panel gives it no margin above.
+pub fn head<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let size = vec2(ui.available_width(), theme::HEAD);
+    let row = egui::Layout::left_to_right(egui::Align::Center);
+    ui.allocate_ui_with_layout(size, row, |ui| {
+        ui.set_min_height(theme::HEAD);
+        add(ui)
+    })
+    .inner
+}
+
 /// Buttons in the accent, for the one thing a bar or a panel is for.
 pub fn accent<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     ui.scope(|ui| {
@@ -510,6 +529,28 @@ mod tests {
         assert!(width(true, Look::IconToPill) > icon + 30.0);
         assert_eq!(width(true, Look::IconToPill), width(true, Look::Pill));
         assert!(width(false, Look::Pill) > icon + 30.0);
+    }
+
+    #[test]
+    fn heads_side_by_side_stand_on_one_line() {
+        let middle = |add: fn(&mut Ui) -> Response| {
+            let ctx = egui::Context::default();
+            theme::apply(&ctx);
+            let (mut middle, mut below) = (0.0, 0.0);
+            for _ in 0..2 {
+                let _ = ctx.run_ui(egui::RawInput::default(), |ui| {
+                    let top = ui.cursor().top();
+                    middle = head(ui, add).rect.center().y - top;
+                    below = ui.min_rect().bottom() - top;
+                });
+            }
+            assert_eq!(below, theme::HEAD);
+            middle
+        };
+        let title = middle(|ui| title(ui, "River"));
+        let button = middle(|ui| ui.add(IconButton::new(crate::icon::LOCK).side(28.0)));
+        assert!((title - theme::HEAD / 2.0).abs() <= 1.0, "{title}");
+        assert!((title - button).abs() <= 1.0, "{title} {button}");
     }
 
     /// The size of what `add` shows, at rest and then under the pointer.

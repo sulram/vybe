@@ -44,6 +44,9 @@ pub const SUCCESS: Color32 = Color32::from_rgb(160, 210, 177);
 /// `--info-text`.
 pub const INFO: Color32 = Color32::from_rgb(167, 187, 226);
 
+/// The height of what stands at the top of a panel ([`crate::widget::head`]).
+pub const HEAD: f32 = 48.0;
+
 /// The family of the bold cut of Space Grotesk, for headings.
 pub fn heading() -> FontFamily {
     FontFamily::Name("heading".into())

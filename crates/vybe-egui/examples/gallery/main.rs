@@ -19,8 +19,8 @@ use vybe_egui::section::{self, Section, Sections};
 use vybe_egui::toast::{self, Toast, Tone};
 use vybe_egui::tree::{Row, Side, Tree};
 use vybe_egui::widget::{
-    Hint, IconButton, Look, Switch, accent, choice, choose, scroll, segmented, segmented_wide,
-    text_field,
+    self, Hint, IconButton, Look, Switch, accent, choice, choose, scroll, segmented,
+    segmented_wide, text_field,
 };
 use vybe_egui::{Panel, egui, icon, keys, theme};
 
@@ -235,12 +235,14 @@ impl Gallery {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui) {
+        let margin = |x| egui::Margin::symmetric(x, 0);
+        let side = egui::Frame::side_top_panel(ui.style()).inner_margin(margin(8));
+        let page = egui::Frame::central_panel(ui.style()).inner_margin(margin(12));
         egui::Panel::left("pages")
+            .frame(side)
             .default_size(150.0)
             .show(ui, |ui| {
-                ui.add_space(8.0);
-                ui.heading("vybe-egui");
-                ui.add_space(8.0);
+                widget::head(ui, |ui| widget::title(ui, "vybe-egui"));
                 ui.with_layout(egui::Layout::top_down_justified(egui::Align::Min), |ui| {
                     for (page, name) in PAGES {
                         if choice(ui, self.page == page, name).clicked() {
@@ -258,7 +260,8 @@ impl Gallery {
             self.show_toasts(ui.ctx(), corner, 290.0);
             return;
         }
-        egui::CentralPanel::default().show(ui, |ui| {
+        let central = egui::CentralPanel::default().frame(page);
+        central.show(ui, |ui| {
             // The icons keep their controls in sight and scroll under them.
             if self.page == Page::Icons {
                 self.icons(ui);
@@ -1373,8 +1376,9 @@ fn tiles(ui: &mut egui::Ui, id: &str, icons: &[&Icon], size: f32) -> Option<Icon
 }
 
 fn title(ui: &mut egui::Ui, name: &str, what: &str) {
-    ui.add_space(8.0);
-    ui.heading(name);
+    widget::head(ui, |ui| widget::title(ui, name));
+    // What it says belongs to the title, nearer than the head leaves it.
+    ui.add_space(-12.0);
     ui.label(what);
     ui.add_space(14.0);
 }

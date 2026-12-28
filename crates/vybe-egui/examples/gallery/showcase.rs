@@ -6,7 +6,7 @@ use vybe_egui::row::value;
 use vybe_egui::section::{self, Section, Sections};
 use vybe_egui::toast::{Toast, Tone};
 use vybe_egui::tree::{Row, Tree};
-use vybe_egui::widget::{Hint, IconButton, accent, keycap, scroll, segmented};
+use vybe_egui::widget::{self, Hint, IconButton, accent, keycap, scroll, segmented};
 use vybe_egui::{egui, icon, theme};
 
 use egui::epaint::{PathShape, PathStroke};
@@ -198,7 +198,8 @@ impl Showcase {
         let panel = egui::Frame::new()
             .fill(theme::SURFACE)
             .inner_margin(egui::Margin::symmetric(12, 10));
-        let bar = egui::Panel::top("river bar").frame(panel);
+        let bar = panel.inner_margin(egui::Margin::symmetric(12, 0));
+        let bar = egui::Panel::top("river bar").frame(bar);
         let toast = bar.show(ui, |ui| self.bar(ui)).inner;
         let side = |panel: egui::Panel, width| panel.exact_size(width).resizable(false);
         side(egui::Panel::left("river tree"), 176.0)
@@ -214,9 +215,9 @@ impl Showcase {
 
     fn bar(&mut self, ui: &mut egui::Ui) -> Option<Toast> {
         let mut toast = None;
-        ui.horizontal(|ui| {
+        widget::head(ui, |ui| {
             ui.spacing_mut().interact_size.y = 28.0;
-            ui.heading("River");
+            widget::title(ui, "River");
             ui.add_space(12.0);
             let (shape, name) = match self.playing {
                 true => (icon::PAUSE, "Pause"),
