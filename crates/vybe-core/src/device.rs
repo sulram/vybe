@@ -1,4 +1,9 @@
 //! Device bring-up: one adapter, one device, one queue.
+//!
+//! It opens on any machine wgpu runs on, down to WebGL2 in a browser: the
+//! device has wgpu's default limits, and less only where the machine has less.
+//! What a program draws with passes holds everywhere if its shaders do (feature
+//! `floor`); compute is asked about with [`computes`].
 
 use std::fmt;
 
@@ -47,6 +52,8 @@ pub async fn request(
 /// Asks for the high-performance adapter and a device on it. `surface`: the
 /// swapchain the adapter must be able to present to; `None` when the frames
 /// never reach a screen (headless).
+///
+/// A program that brings its own adapter calls [`open`].
 pub async fn try_request(
     instance: &wgpu::Instance,
     surface: Option<&wgpu::Surface<'_>>,
@@ -60,26 +67,64 @@ pub async fn try_request(
         })
         .await
         .map_err(Error::Adapter)?;
-    // The default limits run anywhere; only how large a buffer and a texture may be
-    // follow the machine: millions of particles fill the one, and a window over a
-    // wall of screens is wider than the default of the other.
+    // How large a buffer and a texture may be follows the machine: millions of
+    // particles fill the one, and a window over a wall of screens is wider than
+    // the default of the other.
     let machine = adapter.limits();
-    let required_limits = wgpu::Limits {
+    let most = wgpu::Limits {
         max_texture_dimension_2d: machine.max_texture_dimension_2d,
         max_buffer_size: machine.max_buffer_size,
         max_storage_buffer_binding_size: machine.max_storage_buffer_binding_size,
         ..Default::default()
     };
-    let (device, queue) = adapter
+    let (device, queue) = open(&adapter, most).await?;
+    Ok((adapter, device, queue))
+}
+
+/// A device on an adapter the caller chose, with the limits `most`, and less
+/// where the machine has less.
+///
+/// With `wgpu::Limits::downlevel_webgl2_defaults()` it is held to what a
+/// browser on WebGL2 has, on any machine: a program is tried there without one.
+pub async fn open(
+    adapter: &wgpu::Adapter,
+    most: wgpu::Limits,
+) -> Result<(wgpu::Device, wgpu::Queue), Error> {
+    adapter
         .request_device(&wgpu::DeviceDescriptor {
             label: Some("vybe device"),
             required_features: wgpu::Features::empty(),
-            required_limits,
+            required_limits: most.or_worse_values_from(&adapter.limits()),
             experimental_features: wgpu::ExperimentalFeatures::disabled(),
             memory_hints: wgpu::MemoryHints::default(),
             trace: wgpu::Trace::Off,
         })
         .await
-        .map_err(Error::Device)?;
-    Ok((adapter, device, queue))
+        .map_err(Error::Device)
+}
+
+/// Whether the device runs compute shaders. One on WebGL2 draws and runs none.
+pub fn computes(device: &wgpu::Device) -> bool {
+    device.limits().max_compute_workgroups_per_dimension > 0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_device_at_the_floor_only_draws() {
+        let instance = wgpu::Instance::default();
+        let Ok((adapter, device, _)) = pollster::block_on(try_request(&instance, None)) else {
+            eprintln!("no GPU here: not checked");
+            return;
+        };
+        assert_eq!(
+            computes(&device),
+            adapter.limits().max_compute_workgroups_per_dimension > 0
+        );
+        let floor = wgpu::Limits::downlevel_webgl2_defaults();
+        let (device, _) = pollster::block_on(open(&adapter, floor)).expect("the least there is");
+        assert!(!computes(&device));
+    }
 }

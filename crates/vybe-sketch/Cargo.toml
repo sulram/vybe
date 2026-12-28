@@ -34,3 +34,4 @@ tweak = ["dep:vybe-egui"]
 # for examples and tests only. The lib itself — and anyone depending on it —
 # stays egui-free; dev-dependencies never leak downstream.
 vybe-sketch = { path = ".", features = ["tweak"] }
+vybe-core = { workspace = true, features = ["floor"] } # the shaders held to WebGL2

@@ -21,6 +21,7 @@ winit = { version = "0.30", optional = true }
 vybe-window = { workspace = true, optional = true } # what `window::run` stands on
 
 [dev-dependencies]
+vybe-core = { workspace = true, features = ["floor"] } # the shader held to WebGL2
 png = "0.18" # the picture the gallery writes
 pollster = "0.4"
 ttf-parser = "0.25" # the names of the whole icon font, for the gallery

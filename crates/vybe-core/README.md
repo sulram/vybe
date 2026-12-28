@@ -4,12 +4,13 @@ The core of vybe: what a renderer on wgpu needs before it draws anything of its 
 
 | Module | What |
 |---|---|
-| `device` | brings an adapter, a device and a queue up |
+| `device` | brings an adapter, a device and a queue up, on any machine down to WebGL2; `computes` says whether it runs compute |
 | `bind` | layouts and groups for a texture, its sampler and a small uniform block |
 | `pass` | a pass that clears and draws, and the bufferless pipeline |
 | `target` | textures to render into, and `Capture`, a headless frame read back as pixels |
 | `warp` | the four corners of a picture on an output (a keystone), as a homography |
 | `clip` | what a moving picture is, for whatever decodes one (`vybe-video` does) |
+| `floor` | by the feature `floor`, for tests: whether a shader runs on WebGL2 |
 
 A triangle on a red ground, with no window, as RGBA pixels:
 

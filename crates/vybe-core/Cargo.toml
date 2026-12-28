@@ -16,3 +16,12 @@ categories = ["rendering", "multimedia"]
 [dependencies]
 wgpu = "30"
 bytemuck = "1"
+naga = { version = "30", optional = true, features = ["wgsl-in", "glsl-out"] } # wgpu's own shader compiler
+
+[features]
+# `floor::check`, for the tests of a crate with shaders: whether each runs on WebGL2.
+floor = ["dep:naga"]
+
+[dev-dependencies]
+vybe-core = { path = ".", features = ["floor"] } # its own tests have the feature on
+pollster = "0.4"

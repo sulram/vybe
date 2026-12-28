@@ -1593,6 +1593,17 @@ impl Headless {
     ) -> Self {
         let instance = wgpu::Instance::default();
         let (_, device, queue) = pollster::block_on(vybe_core::device::request(&instance, None));
+        Self::on(device, queue, [width, height], picture, keep_alpha)
+    }
+
+    /// [`Headless::new`] on a device the caller opened.
+    fn on(
+        device: wgpu::Device,
+        queue: wgpu::Queue,
+        [width, height]: [u32; 2],
+        picture: Option<[u32; 2]>,
+        keep_alpha: bool,
+    ) -> Self {
         let capture = Capture::new(&device, width, height);
 
         let [width, height] = capture.size();
@@ -1784,6 +1795,10 @@ fn build_points(
 ) -> PointsPass {
     // The particle state buffer, seeded once on the CPU, then owned by the GPU
     // (the compute step reads and writes it every frame).
+    assert!(
+        vybe_core::device::computes(device),
+        "particles need a GPU that runs compute shaders, and this one only draws"
+    );
     let alive = count.min(most_particles(&device.limits()));
     let seed = seed_particles(alive);
     let particles = device.create_buffer(&wgpu::BufferDescriptor {
@@ -1995,5 +2010,52 @@ mod tests {
             assert!((0.0..=0.05).contains(&paint.size));
             assert!((0.0..=1.0).contains(&paint.alpha));
         }
+    }
+
+    /// All but the particles, which are compute and need more than this floor.
+    #[test]
+    fn what_a_sketch_draws_with_runs_on_webgl2() {
+        for (name, source) in [
+            (
+                "shape",
+                concat!(
+                    include_str!("shaders/color.wgsl"),
+                    include_str!("shaders/shape.wgsl")
+                ),
+            ),
+            ("feedback", include_str!("shaders/feedback.wgsl")),
+            ("composite", include_str!("shaders/composite.wgsl")),
+            ("image", include_str!("shaders/image.wgsl")),
+            ("present", include_str!("shaders/present.wgsl")),
+        ] {
+            if let Err(why) = vybe_core::floor::check(source) {
+                panic!("{name}: {why}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_device_at_the_floor_draws_the_same_picture() {
+        use crate::sugar::{Flatten, Swirl, circle, layers, line};
+        use vybe_core::device;
+
+        let instance = wgpu::Instance::default();
+        let Ok((adapter, whole, queue)) = pollster::block_on(device::try_request(&instance, None))
+        else {
+            eprintln!("no GPU here: not checked");
+            return;
+        };
+        let floor = wgpu::Limits::downlevel_webgl2_defaults();
+        let floor = pollster::block_on(device::open(&adapter, floor)).expect("the least there is");
+        let [rich, poor] = [(whole, queue), floor].map(|(device, queue)| {
+            let mut gpu = Headless::on(device, queue, [160, 90], None, false);
+            let looped = circle(0.2).render().feedback(Swirl::default());
+            gpu.engine()
+                .set_recipe(layers([looped, line((-0.7, 0.3), (0.7, 0.3)).render()]).flatten());
+            let frames = (0..5).map(|i| gpu.render(i as f32 / 60.0, 1.0 / 60.0, true));
+            frames.last().flatten().expect("captured").rgba
+        });
+        assert!(rich.chunks(4).any(|pixel| pixel[0] > 100), "it drew");
+        assert!(rich == poor, "the floor draws another picture");
     }
 }

@@ -3082,6 +3082,9 @@ name = "vybe-core"
 version = "0.0.6"
 dependencies = [
  "bytemuck",
+ "naga",
+ "pollster",
+ "vybe-core",
  "wgpu",
 ]
 

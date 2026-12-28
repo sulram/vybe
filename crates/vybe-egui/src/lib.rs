@@ -400,3 +400,11 @@ impl Renderer {
         );
     }
 }
+
+#[cfg(test)]
+#[test]
+fn the_interface_runs_on_webgl2() {
+    if let Err(why) = vybe_core::floor::check(include_str!("egui.wgsl")) {
+        panic!("{why}");
+    }
+}

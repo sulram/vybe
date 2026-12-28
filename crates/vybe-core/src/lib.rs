@@ -12,6 +12,7 @@
 //!   a headless render reads back as pixels.
 //! - [`warp`] — four corners of a picture on an output, as a homography.
 //! - [`clip`] — what a moving picture is, for whatever decodes one.
+//! - `floor` (feature `floor`) — whether a shader runs on WebGL2, for a test.
 //!
 //! The crates around it — `vybe-sketch` first — reach wgpu and bytemuck
 //! through the re-exports below, so the whole set rides one version of each.
@@ -19,6 +20,8 @@
 pub mod bind;
 pub mod clip;
 pub mod device;
+#[cfg(feature = "floor")]
+pub mod floor;
 pub mod pass;
 pub mod target;
 pub mod warp;
