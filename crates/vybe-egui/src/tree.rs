@@ -17,7 +17,7 @@ use egui::text_edit::TextEditState;
 use crate::widget::text_field;
 use crate::{icon, theme};
 
-/// How tall a row is.
+/// How tall a row is, where the program does not say.
 const HEIGHT: f32 = 24.0;
 /// How far a held row stands to the right of what holds it.
 const STEP: f32 = 14.0;
@@ -42,6 +42,9 @@ pub struct Row {
     pub faint: bool,
     /// It can be carried, and hold others.
     pub moves: bool,
+    /// It only names what it holds: a click on it opens and closes it, and asks
+    /// for nothing.
+    pub group: bool,
 }
 
 impl Row {
@@ -50,6 +53,14 @@ impl Row {
             name: name.into(),
             level,
             ..Self::default()
+        }
+    }
+
+    /// A row that only names what it holds.
+    pub fn group(name: impl Into<String>, level: usize) -> Self {
+        Self {
+            group: true,
+            ..Self::new(name, level)
         }
     }
 }
@@ -87,6 +98,7 @@ pub struct Tree<'a> {
     all_open: bool,
     renames: bool,
     tail: f32,
+    height: f32,
 }
 
 /// What a tree keeps between frames.
@@ -110,6 +122,7 @@ impl<'a> Tree<'a> {
             all_open: false,
             renames: false,
             tail: 0.0,
+            height: HEIGHT,
         }
     }
 
@@ -135,6 +148,12 @@ impl<'a> Tree<'a> {
     /// The width kept at the right end of a row for what `end` puts there.
     pub fn tail(mut self, tail: f32) -> Self {
         self.tail = tail;
+        self
+    }
+
+    /// How tall a row is: 24 for a pointer, and 40 for a finger.
+    pub fn height(mut self, height: f32) -> Self {
+        self.height = height;
         self
     }
 
@@ -185,7 +204,8 @@ impl<'a> Tree<'a> {
     ) -> Rect {
         let row = &self.rows[i];
         let id = self.id.with((i, &row.name));
-        let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), HEIGHT), Sense::hover());
+        let (rect, _) =
+            ui.allocate_exact_size(vec2(ui.available_width(), self.height), Sense::hover());
         // The whole row is the row: its buttons come after, on top of it.
         let sense = match row.moves {
             true => Sense::click_and_drag(),
@@ -199,7 +219,8 @@ impl<'a> Tree<'a> {
         // The first of two clicks was a click too: the second leaves the row
         // chosen, whatever the first did.
         let twice = self.renames && response.double_clicked();
-        if response.clicked() && !(twice && row.selected) {
+        let named = row.group && response.clicked();
+        if response.clicked() && !row.group && !(twice && row.selected) {
             asked.clicked = Some(i);
         }
         if twice {
@@ -229,12 +250,13 @@ impl<'a> Tree<'a> {
 
         let text = match (row.faint, row.selected) {
             (true, _) => theme::TEXT_SUBTLE,
+            _ if row.group => theme::TEXT_MUTED,
             (false, true) => theme::TEXT,
             (false, false) => Color32::from_gray(228),
         };
         let mut x = column(row.level);
         if self.holds(i) && !self.all_open {
-            let cell = Rect::from_min_size(pos2(x, rect.top()), vec2(ARROW, HEIGHT));
+            let cell = Rect::from_min_size(pos2(x, rect.top()), vec2(ARROW, self.height));
             let arrow = ui.interact(cell, id.with("arrow"), Sense::click());
             let open = !kept.closed.contains(&row.name);
             let shape = if open {
@@ -247,7 +269,7 @@ impl<'a> Tree<'a> {
                 false => theme::TEXT_MUTED,
             };
             icon::paint(ui, cell.center(), shape, 13.0, colour);
-            if arrow.clicked() {
+            if arrow.clicked() || named {
                 // With Option, everything it holds too.
                 let all = ui.input(|input| input.modifiers.alt);
                 let last = if all { self.end(i) } else { i + 1 };
@@ -704,5 +726,36 @@ mod tests {
         assert_eq!(rename("stage", Key::Enter), [(0, "stage".to_string())]);
         assert_eq!(rename("stage", Key::Escape), []);
         assert_eq!(rename("left", Key::Enter), []);
+    }
+
+    #[test]
+    fn a_click_on_a_group_closes_it_and_asks_for_nothing() {
+        let ctx = egui::Context::default();
+        theme::apply(&ctx);
+        let rows = [Row::group("a", 0), Row::new("b", 1)];
+        let shows = |events: Vec<egui::Event>| {
+            let mut seen = (0.0, Asked::default());
+            let input = egui::RawInput {
+                events,
+                ..Default::default()
+            };
+            let _ = ctx.run_ui(input, |ui| {
+                let shown = ui.scope(|ui| Tree::new("t", &rows).height(40.0).show(ui, |_, _| {}));
+                seen = (shown.response.rect.height(), shown.inner);
+            });
+            seen
+        };
+        assert_eq!(shows(Vec::new()).0, 80.0);
+        let at = pos2(60.0, 20.0);
+        let button = |pressed| egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        shows(vec![egui::Event::PointerMoved(at)]);
+        shows(vec![button(true)]);
+        assert_eq!(shows(vec![button(false)]).1, Asked::default());
+        assert_eq!(shows(Vec::new()).0, 40.0);
     }
 }
