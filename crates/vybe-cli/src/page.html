@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{title}</title>
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #111; }
+  /* The program takes every touch: the page neither scrolls nor zooms. */
+  canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
+</style>
+<body>
+<script type="module">
+  import start from "./{name}.js";
+  // The loop leaves the first call by an exception, and goes on by the page's frames.
+  start().catch((e) => {
+    if (String(e).includes("Using exceptions for control flow")) return;
+    // Once it runs, the program says what stops it; before that, the page does.
+    if (!document.querySelector("canvas, #vybe-note")) {
+      document.body.style = "color: #ddd; font: 15px/1.5 system-ui, sans-serif; padding: 32px;";
+      document.body.textContent = `The program did not load. ${e}`;
+    }
+    throw e;
+  });
+</script>

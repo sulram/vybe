@@ -170,7 +170,8 @@ cargo run --release -p vybe-sketch --example particles_millions   # four million
 The rest, grouped by family: `dots{,_tune,_tune_xy}` · `feedback{,_trail}` ·
 `particles{,_galaxy,_swarm,_rain,_millions}` · `layers_{over,blend,aurora}` ·
 `rainbow{,_trails}` · `osc`. Any of them renders headless:
-`VYBE_RENDER="at=2.5 size=500x500 out=frames" cargo run -p vybe-sketch --example feedback`.
+`VYBE_RENDER="at=2.5 size=500x500 out=frames" cargo run -p vybe-sketch --example feedback`. And any
+of them opens in a browser: `cargo run -p vybe-cli -- run --web --release -p vybe-sketch --example particles_river`.
 
 The patches live one per folder in `crates/vybe-sketch/examples/patches/`:
 

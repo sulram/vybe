@@ -31,7 +31,7 @@ The application is in `target/package/`. On macOS [cargo-packager](https://githu
    [package.metadata.packager]
    productName = "My Program"
    identifier = "com.example.my-program"
-   icons = ["tools/icon.png"]  # a square PNG of 1024 pixels
+   icons = ["tools/icon.png"]  # a square PNG of 1024 pixels; without it, the icon of vybe
    formats = ["app"]           # "dmg" too, for a disk image
 
    [package.metadata.packager.macos]
@@ -53,6 +53,10 @@ The application is in `target/package/`. On macOS [cargo-packager](https://githu
 Every other key of [cargo-packager's configuration](https://docs.rs/cargo-packager/latest/cargo_packager/config/struct.Config.html) works in `[package.metadata.packager]`, in camelCase.
 
 ## The icon
+
+A program that names no icon wears the one of vybe. `vybe run --web` and `vybe build --web` read the same two keys: `productName` is the title of the page, and `icons` its icon in the tab.
+
+An icon of its own:
 
 - One square PNG of 1024 pixels, at `tools/icon.png`. The script makes the ten sizes macOS asks for, so the drawing has to read at 16 pixels: few shapes, strong contrast.
 - Fill the square to its corners, with no rounding and no shadow of your own: macOS 26 cuts the corners itself. An older one shows the square as drawn.

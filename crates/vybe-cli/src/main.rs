@@ -1,5 +1,8 @@
-//! `vybe` — the patch's command line.
+//! `vybe` — the command line of the set, for a patch and for a program in Rust.
 //!
+//!   vybe run                                the Rust program of this folder, in a window
+//!   vybe run --web                          the same one, in a browser
+//!   vybe build --web --out site             its page, in a folder for any server
 //!   vybe check  face.vy                     read it for mistakes (no GPU)
 //!   vybe run    face.vy --key space=/hands  preview it in a window; edit the file and it follows
 //!   vybe render face.vy --at 0s,2s,4.5s --osc "/hands 1 @1s" --out frames/
@@ -13,12 +16,21 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
+use program::Program;
+use serve::Serve;
 use vybe_sketch::input::{Key, Value, key_input};
 use vybe_sketch::patch::{self, Patch, Player, Severity};
 use vybe_sketch::stage::{Render, Script, Stage};
 
+mod program;
+mod serve;
+
 #[derive(Parser)]
-#[command(name = "vybe", version, about = "Run, render and check .vy patches")]
+#[command(
+    name = "vybe",
+    version,
+    about = "Runs a program or a .vy patch, in a window or a browser"
+)]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -26,17 +38,40 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Preview a patch in a window; it reloads when the file is saved, keeping
-    /// its state (hot keys stand in for sensors). The picture shows at rest:
-    /// the keystone and the remote of its `out` line belong to a player.
+    /// Run the Rust program of this folder, or preview a patch
+    ///
+    /// A patch reloads when the file is saved, keeping its state (hot keys stand
+    /// in for sensors). The picture shows at rest: the keystone and the remote of
+    /// its `out` line belong to a player.
     Run {
-        patch: PathBuf,
+        /// A `.vy` patch, in place of the program
+        patch: Option<PathBuf>,
+        /// In a browser, in place of a window
+        #[arg(long)]
+        web: bool,
+        #[command(flatten)]
+        program: Program,
+        #[command(flatten)]
+        serve: Serve,
         /// Map a key onto an input while held: `--key space=/hands`
         #[arg(long = "key", value_name = "KEY=/ADDRESS")]
         keys: Vec<String>,
         /// Open on the whole screen, borderless (Escape leaves it)
         #[arg(long)]
         fullscreen: bool,
+        /// What the program is given
+        #[arg(last = true)]
+        args: Vec<String>,
+    },
+    /// Make the page of a Rust program, in a folder for any server
+    Build {
+        /// For a browser: the one kind there is so far
+        #[arg(long, required = true)]
+        web: bool,
+        #[command(flatten)]
+        program: Program,
+        #[arg(long, default_value = "site")]
+        out: PathBuf,
     },
     /// Render a patch headless, on a fixed clock, to PNGs
     Render {
@@ -82,10 +117,26 @@ fn main() -> ExitCode {
         }
         Command::Check { patch } => load(&patch).map(|_| println!("{}: ok", patch.display())),
         Command::Run {
-            patch,
+            patch: Some(_),
+            web: true,
+            ..
+        } => Err("a patch does not run in a browser yet; a Rust program does".to_string()),
+        Command::Run {
+            patch: Some(patch),
             keys,
             fullscreen,
+            ..
         } => run(&patch, &keys, fullscreen),
+        Command::Run {
+            web: true,
+            program,
+            serve,
+            ..
+        } => program.page(None).and_then(|page| serve.folder(&page)),
+        Command::Run { program, args, .. } => program.run(&args),
+        Command::Build { program, out, .. } => program
+            .page(Some(&out))
+            .map(|page| println!("{}", page.join("index.html").display())),
         Command::Render {
             patch,
             at,

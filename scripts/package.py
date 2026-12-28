@@ -382,7 +382,8 @@ if gstreamer and sys.platform == "darwin" and "entitlements" not in macos:
         + "</dict></plist>\n"
     )
 
-icons = [folder / i for i in config.get("icons", [])]
+# With no icon of its own, the application wears vybe's, as its page does.
+icons = [folder / i for i in config.get("icons", [])] or [here.parent / "crates/vybe-cli/src/icon.png"]
 if sys.platform == "darwin" and len(icons) == 1 and icons[0].suffix == ".png":
     # Every size the system asks for, from the one square of 1024 pixels.
     sizes = stage / "icon.iconset"
