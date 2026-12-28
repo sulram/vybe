@@ -93,6 +93,8 @@ It asks for `rustup target add wasm32-unknown-unknown` and for `wasm-bindgen-cli
 - `std::time::Instant` stops the program: use `vybe_window::Instant`, the same one on a desktop.
 - There is no disk and no thread.
 
+`address()` is what follows the `#` of the page's address, and `go_to("cycle")` changes it: a link opens the program at a page, and the browser's back and forward move through them. Ask for it at each frame. On a desktop the same two calls keep the word, and a program may take the first one from its command line, as the gallery does.
+
 ## An icon
 
 `Setup::icon(include_bytes!("icon.png"))` gives the window its icon on Windows and Linux, on the title bar, the task bar and the switcher; a window of its own takes `with_icon(attributes, png)`, which on Windows gives the task bar its own too. macOS shows the application's icon instead.

@@ -19,6 +19,7 @@
 //! as winit and wgpu make them. Both are re-exported, so a program rides the
 //! same version of each.
 
+mod address;
 #[cfg(target_arch = "wasm32")]
 mod browser;
 mod console;
@@ -28,6 +29,7 @@ mod pane;
 mod run;
 mod screen;
 
+pub use address::{address, go_to};
 #[cfg(target_arch = "wasm32")]
 pub use browser::{filling, tell};
 pub use console::attach_console;

@@ -1,7 +1,10 @@
 //! The design system on screen: every colour, letter, icon and control the
 //! crate gives, live, drawn by the crate itself.
 //!
-//! - `cargo run --example gallery` opens the window.
+//! - `cargo run --example gallery` opens the window, and `-- cycle` after it
+//!   opens it at a page.
+//! - `cargo web --example gallery` opens it in a browser, each page at an address
+//!   of its own: `#cycle`.
 //! - `cargo run --example gallery -- --png <folder>` writes a picture of each
 //!   page, to compare before and after a change of the theme.
 
@@ -60,6 +63,23 @@ const PAGES: [(Page, &str); 14] = [
     (Page::Letters, "Letters"),
     (Page::Icons, "Icons"),
 ];
+
+impl Page {
+    /// The page of an address, whatever follows its `?`; the first page where
+    /// there is none of that name.
+    fn at(address: &str) -> Self {
+        let name = address.split('?').next().unwrap_or_default();
+        let named = PAGES
+            .iter()
+            .find(|(_, page)| page.eq_ignore_ascii_case(name));
+        named.map_or(PAGES[0].0, |(page, _)| *page)
+    }
+
+    fn address(self) -> String {
+        let named = PAGES.iter().find(|(page, _)| *page == self);
+        named.map_or_else(String::new, |(_, name)| name.to_lowercase())
+    }
+}
 
 struct Gallery {
     page: Page,
@@ -174,6 +194,17 @@ impl Gallery {
             second: Arc::default(),
             help: false,
             skipped: 0.0,
+        }
+    }
+
+    /// The interface at the address the person is at, which follows the page they
+    /// choose.
+    fn at_address(&mut self, ui: &mut egui::Ui) {
+        let asked = Page::at(&vybe_window::address());
+        self.page = asked;
+        self.ui(ui);
+        if self.page != asked {
+            vybe_window::go_to(&self.page.address());
         }
     }
 
@@ -1456,24 +1487,44 @@ fn pictures(folder: &std::path::Path) -> Result<(), String> {
     Ok(())
 }
 
+const USAGE: &str = "usage: gallery [<page> | --png <folder>]";
+
 fn main() -> Result<(), String> {
     #[cfg(target_arch = "wasm32")]
     console_error_panic_hook::set_once();
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
-        [] => {
+        ["--png", folder] => pictures(folder.as_ref()),
+        [] | [_] => {
+            if let [page] = &args[..] {
+                if !PAGES
+                    .iter()
+                    .any(|(_, name)| name.eq_ignore_ascii_case(page))
+                {
+                    return Err(format!("no page {page}; {USAGE}"));
+                }
+                vybe_window::go_to(page);
+            }
             let mut gallery = Gallery::new();
-            vybe_egui::window::run("vybe-egui gallery", SIZE, move |ui| gallery.ui(ui))
+            vybe_egui::window::run("vybe-egui gallery", SIZE, move |ui| gallery.at_address(ui))
                 .map_err(|e| e.to_string())
         }
-        ["--png", folder] => pictures(folder.as_ref()),
-        _ => Err("usage: gallery [--png <folder>]".to_string()),
+        _ => Err(USAGE.to_string()),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_page_is_found_at_its_address() {
+        for (page, _) in PAGES {
+            assert!(Page::at(&page.address()) == page);
+            assert!(Page::at(&format!("{}?size=4", page.address())) == page);
+        }
+        assert!(Page::at("") == Page::Showcase && Page::at("nowhere") == Page::Showcase);
+    }
 
     #[test]
     fn the_catalogue_holds_every_icon_the_crate_names() {

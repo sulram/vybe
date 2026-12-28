@@ -118,6 +118,8 @@ impl Gpu {
     /// [`Gpu::open`] everywhere: done at once on a desktop, and in a browser
     /// while the page goes on.
     pub fn begin(events: &ActiveEventLoop, window: Arc<Window>) -> Opening {
+        #[cfg(target_arch = "wasm32")]
+        crate::browser::follow_address(window.clone());
         let opened = Opening::default();
         let (into, bring_up) = (
             opened.0.clone(),
