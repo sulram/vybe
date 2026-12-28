@@ -316,9 +316,10 @@ fn beside<'a, R>(
         ui.set_max_width(room.width() - (BAR - margin));
         let inner = add(ui);
         if under > 0.0 {
-            // The place alone, with no gap of the layout before it.
+            // The gap the layout leaves after the last thing is part of it.
+            let gap = ui.cursor().top() - ui.min_rect().bottom();
             ui.spacing_mut().item_spacing.y = 0.0;
-            ui.allocate_space(vec2(0.0, under));
+            ui.allocate_space(vec2(0.0, (under - gap).max(0.0)));
         }
         inner
     });
@@ -604,6 +605,39 @@ mod tests {
             });
         }
         width
+    }
+
+    #[test]
+    fn what_scrolls_ends_with_the_margin_of_its_panel_whatever_is_last() {
+        // The last thing may be there or not: the room under it is of what holds them.
+        for last in [false, true] {
+            let ctx = egui::Context::default();
+            theme::apply(&ctx);
+            let mut under = 0.0;
+            for frame in 0..40 {
+                let input = egui::RawInput {
+                    screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(400.0, 300.0))),
+                    time: Some(f64::from(frame) / 10.0),
+                    ..Default::default()
+                };
+                let _ = ctx.run_ui(input, |ui| {
+                    let frame = egui::Frame::new().inner_margin(egui::Margin::symmetric(16, 0));
+                    egui::Panel::right("panel").frame(frame).show(ui, |ui| {
+                        let edge = ui.clip_rect().bottom();
+                        scroll(ui, |ui| {
+                            let mut bottom = 0.0;
+                            for _ in 0..if last { 9 } else { 8 } {
+                                let (_, row) = ui.allocate_space(vec2(100.0, 60.0));
+                                bottom = row.bottom();
+                            }
+                            under = edge - bottom;
+                            ui.scroll_with_delta(vec2(0.0, -900.0));
+                        });
+                    });
+                });
+            }
+            assert!((under - 16.0).abs() < 0.6, "{under}");
+        }
     }
 
     #[test]
