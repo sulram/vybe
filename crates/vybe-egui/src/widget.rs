@@ -299,6 +299,11 @@ fn beside<'a, R>(
     const BAR: f32 = 8.0;
     let room = ui.available_rect_before_wrap();
     let margin = (ui.clip_rect().right() - room.right()).clamp(0.0, BAR);
+    // At the end, as much room under the last thing as there is beside it, less what the
+    // panel has there already.
+    let clip = ui.clip_rect();
+    let under = (room.left() - clip.left()) - (clip.bottom() - room.bottom());
+    let under = under.clamp(0.0, 16.0);
     let mut whole = room;
     whole.max.x += margin;
     // A child of its own, so the panel is not widened by the bar.
@@ -309,7 +314,13 @@ fn beside<'a, R>(
     look.dormant_handle_opacity = look.active_handle_opacity;
     let contents: Inside<'a, R> = Box::new(move |ui| {
         ui.set_max_width(room.width() - (BAR - margin));
-        add(ui)
+        let inner = add(ui);
+        if under > 0.0 {
+            // The place alone, with no gap of the layout before it.
+            ui.spacing_mut().item_spacing.y = 0.0;
+            ui.allocate_space(vec2(0.0, under));
+        }
+        inner
     });
     let area = ScrollArea::vertical().auto_shrink(false);
     let shown = show(&mut inside, area, contents);
