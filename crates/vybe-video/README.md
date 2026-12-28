@@ -24,6 +24,28 @@ fn main() -> Result<(), String> {
 
 `Pace::Offline` is for a render with no window: silent, and each call gives the picture that belongs at the time asked.
 
+## Making a video
+
+`GStreamer::record` writes a file a picture at a time, each as long as the others however long it took to draw:
+
+```rust,no_run
+use vybe_video::{Film, GStreamer};
+
+fn main() -> Result<(), String> {
+    let mut film = GStreamer::new()?.record("out.mp4".as_ref(), [256, 256], 60, Film::H264)?;
+    for i in 0..=255 {
+        film.frame([i, 0, 0, 255].repeat(256 * 256))?;
+    }
+    film.finish()
+}
+```
+
+`record_with_sound` gives it a sound too, which [`Recorder::sound`](src/recorder.rs) takes as samples, those of a picture before it: AAC in an `.mp4`, uncompressed in a `.mov`.
+
+`Film::H264` plays everywhere, with the encoder the system has. `Film::ProRes4444` keeps what is transparent, for an editor, and is made on macOS.
+
+## GStreamer on your machine
+
 It needs GStreamer to build and to run:
 
 | System | |

@@ -15,9 +15,16 @@
 //!   the one belonging at exactly the asked time is returned, so a headless
 //!   render is the same pixels every run.
 //!
+//! And the other way: [`GStreamer::record`] writes a video file a picture at a
+//! time.
+//!
 //! Needs GStreamer installed (`brew install gstreamer`; on Debian/Raspberry Pi
 //! OS: `gstreamer1.0-plugins-{base,good,bad} gstreamer1.0-libav` and the `-dev`
 //! packages to build).
+
+mod recorder;
+
+pub use recorder::{Film, Recorder, Sound};
 
 use std::path::Path;
 
