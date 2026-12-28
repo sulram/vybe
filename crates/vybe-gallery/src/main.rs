@@ -12,6 +12,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use vybe_core::{target::Capture, wgpu};
+use vybe_egui::chips::{Chip, Chips};
 use vybe_egui::cycle::{Count, Cycle};
 use vybe_egui::floating::{self, Floating};
 use vybe_egui::gizmo::{Place, Placer};
@@ -50,6 +51,7 @@ enum Page {
     Scroll,
     Meter,
     Tree,
+    Chips,
     Toasts,
     Windows,
     Gizmo,
@@ -58,7 +60,7 @@ enum Page {
     Icons,
 }
 
-const PAGES: [(Page, &str); 18] = [
+const PAGES: [(Page, &str); 19] = [
     (Page::Showcase, "Showcase"),
     (Page::Controls, "Controls"),
     (Page::Keys, "Keys"),
@@ -71,6 +73,7 @@ const PAGES: [(Page, &str); 18] = [
     (Page::Scroll, "Scroll"),
     (Page::Meter, "Meter"),
     (Page::Tree, "Tree"),
+    (Page::Chips, "Chips"),
     (Page::Toasts, "Toasts"),
     (Page::Windows, "Windows"),
     (Page::Gizmo, "Gizmo"),
@@ -135,6 +138,7 @@ struct Gallery {
     cloth: [f64; 4],
     steps: [f64; 3],
     rows: Vec<Row>,
+    chips: Vec<Chip>,
     toasts: Vec<Toast>,
     far: f64,
     note: String,
@@ -240,6 +244,7 @@ impl Gallery {
             cloth: [16.0, 0.35, 0.62, 0.65],
             steps: [3.0, 2.0, 3.0],
             rows: rows(),
+            chips: (0..9).map(chip).collect(),
             toasts: Vec::new(),
             said: 0,
             second: Arc::default(),
@@ -344,6 +349,7 @@ impl Gallery {
                         Page::Scroll => self.scroll(ui),
                         Page::Meter => self.meter(ui),
                         Page::Tree => self.tree(ui),
+                        Page::Chips => self.chips(ui),
                         Page::Toasts => self.toasts(ui),
                         Page::Windows => self.windows(ui),
                         Page::Gizmo => self.gizmo(ui),
@@ -779,6 +785,29 @@ impl Gallery {
                 place
             };
             self.rows.splice(place..place, taken);
+        }
+    }
+
+    fn chips(&mut self, ui: &mut egui::Ui) {
+        title(
+            ui,
+            "Chips",
+            "Things in an order. A click chooses, a drag takes one to where the line shows. Every one is an outline, and the shape says which of two kinds it is.",
+        );
+        let size = egui::vec2(280.0, 0.0);
+        let chips = Chips::new("demo", &self.chips).adds("Add one");
+        let asked = ui.allocate_ui(size, |ui| chips.show(ui)).inner;
+        if let Some(i) = asked.clicked {
+            for (other, chip) in self.chips.iter_mut().enumerate() {
+                chip.selected = other == i && !chip.selected;
+            }
+        }
+        if let Some((from, to)) = asked.moved {
+            let chip = self.chips.remove(from);
+            self.chips.insert(to, chip);
+        }
+        if asked.added {
+            self.chips.push(chip(self.chips.len()));
         }
     }
 
@@ -1414,6 +1443,17 @@ fn contents(ui: &mut egui::Ui, second: &mut Second) {
     let close = Hint::new("Close").keys(escape).over(ui.button("Close"));
     if close.clicked() || ui.input(|input| input.key_pressed(egui::Key::Escape)) {
         second.open = false;
+    }
+}
+
+/// The chip of a number: A to Z, and the number after those.
+fn chip(i: usize) -> Chip {
+    let letter = u8::try_from(i).ok().filter(|i| *i < 26);
+    Chip {
+        name: letter.map_or(i.to_string(), |i| char::from(b'A' + i).to_string()),
+        round: i % 5 == 2 || i % 5 == 3,
+        selected: i == 3,
+        ..Chip::default()
     }
 }
 

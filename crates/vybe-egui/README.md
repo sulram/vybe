@@ -81,6 +81,7 @@ What is not in this table is egui's own, and wears the theme with no setup: `ui.
 | Any other `ScrollArea` that a finger throws | `glide::glide` | |
 | How fast the program draws: the pictures of a second, their graph and what each part takes | `meter::Meter` | Meter |
 | Rows inside rows, renamed and dragged | `tree::Tree` | Tree |
+| Things in an order, a letter or two each, chosen and dragged | `chips::Chips` | Chips |
 | A note over the window, with links for what to do next | `toast::show` | Toasts |
 | A thing moved and scaled on the picture itself | `gizmo::Placer`; other handles are made of the same dots, arrows and rings, `gizmo::Grips` | Gizmo |
 | A panel over the picture, moved and folded | `floating::Floating`, in place of `egui::Window`; `open` gives it a button that closes it | Windows |

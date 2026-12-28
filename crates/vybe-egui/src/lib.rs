@@ -9,12 +9,12 @@
 //!   of its own `egui::Context`.
 //! - [`Panel`] is the whole of it: the context, the renderer, and (with the
 //!   feature `winit`, on by default) the translation of a window's events.
-//! - `theme`, `icon`, `widget`, `row`, `section`, `cycle`, `tree`, `keys` and `toast` (with the
+//! - `theme`, `icon`, `widget`, `row`, `section`, `cycle`, `tree`, `chips`, `keys` and `toast` (with the
 //!   feature `theme`, on by default) are the Tekne DS look, its icons, the
 //!   controls egui has no equivalent of, the rows of a panel that fit its
 //!   width, the sections of a panel that open and close, a clock of what takes
 //!   turns, a tree that opens,
-//!   closes and is arranged by dragging, and the notes over a window.
+//!   closes and is arranged by dragging, things in an order side by side, and the notes over a window.
 //! - [`glide`] is a scroll a finger throws, for a program that runs on a phone.
 //! - `window::run` (with the feature `winit`) is a whole window for a program
 //!   that is its interface and nothing else, and the windows it opens beside
@@ -30,6 +30,8 @@ pub use egui;
 
 #[cfg(feature = "theme")]
 pub mod about;
+#[cfg(feature = "theme")]
+pub mod chips;
 #[cfg(feature = "theme")]
 pub mod cycle;
 #[cfg(feature = "theme")]
