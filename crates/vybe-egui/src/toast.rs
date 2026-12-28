@@ -38,7 +38,18 @@ pub struct Toast {
     tone: Tone,
     text: String,
     hint: String,
+    links: Vec<String>,
     passes: bool,
+}
+
+/// What was done to the notes in a frame, each by its place among them.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Answer {
+    /// The ones that passed or were clicked away, for the program to drop: it
+    /// holds the notes, and egui holds their clocks.
+    pub gone: Vec<usize>,
+    /// A link that was clicked: its note, and which of its links.
+    pub followed: Option<(usize, usize)>,
 }
 
 impl Toast {
@@ -48,6 +59,7 @@ impl Toast {
             tone,
             text: text.into(),
             hint: String::new(),
+            links: Vec::new(),
             passes: false,
         }
     }
@@ -55,6 +67,13 @@ impl Toast {
     /// The next step, in smaller letters under the text.
     pub fn hint(mut self, hint: impl Into<String>) -> Self {
         self.hint = hint.into();
+        self
+    }
+
+    /// Something to do about it, underlined at the end of the note: "Open". The
+    /// program does it when [`Answer::followed`] says so.
+    pub fn link(mut self, words: impl Into<String>) -> Self {
+        self.links.push(words.into());
         self
     }
 
@@ -75,19 +94,18 @@ impl Toast {
 }
 
 /// Draws the notes up from `corner`, their bottom right, each `width` wide
-/// at the text. Returns the ones that passed or were clicked away, for the
-/// program to drop: it holds the notes, and egui holds their clocks.
-pub fn show(ctx: &Context, corner: Pos2, width: f32, toasts: &[Toast]) -> Vec<usize> {
+/// at the text.
+pub fn show(ctx: &Context, corner: Pos2, width: f32, toasts: &[Toast]) -> Answer {
     let id = Id::new("vybe-egui toasts");
     let now = ctx.input(|input| input.time);
     let before: Vec<(Id, f64)> = ctx
         .data_mut(|data| data.remove_temp(id))
         .unwrap_or_default();
     if toasts.is_empty() {
-        return Vec::new();
+        return Answer::default();
     }
     let mut clocks: Vec<(Id, f64)> = Vec::new();
-    let mut gone = Vec::new();
+    let mut answer = Answer::default();
     Area::new(id)
         .pivot(Align2::RIGHT_BOTTOM)
         .fixed_pos(corner)
@@ -99,13 +117,16 @@ pub fn show(ctx: &Context, corner: Pos2, width: f32, toasts: &[Toast]) -> Vec<us
                     .iter()
                     .find(|(k, _)| *k == key)
                     .map_or(now, |(_, since)| *since);
-                let (note, away) = ui.push_id((key, i), |ui| note(ui, toast, width)).inner;
+                let (note, away, link) = ui.push_id((key, i), |ui| note(ui, toast, width)).inner;
+                if let Some(link) = link {
+                    answer.followed = Some((i, link));
+                }
                 let held = toast.passes && note.contains_pointer();
                 clocks.push((key, if held { now } else { since }));
                 if toast.passes {
                     let left = STAYS - (now - since);
                     if away || left <= 0.0 && !held {
-                        gone.push(i);
+                        answer.gone.push(i);
                     } else {
                         ctx.request_repaint_after_secs(left.max(0.05) as f32);
                     }
@@ -114,11 +135,12 @@ pub fn show(ctx: &Context, corner: Pos2, width: f32, toasts: &[Toast]) -> Vec<us
             }
         });
     ctx.data_mut(|data| data.insert_temp(id, clocks));
-    gone
+    answer
 }
 
-/// One note: its response, and whether it was clicked away.
-fn note(ui: &mut egui::Ui, toast: &Toast, width: f32) -> (egui::Response, bool) {
+/// One note: its response, whether it was clicked away, and the link that was
+/// clicked.
+fn note(ui: &mut egui::Ui, toast: &Toast, width: f32) -> (egui::Response, bool, Option<usize>) {
     // The note senses its click under its buttons, so theirs stay theirs.
     let under = egui::UiBuilder::new().sense(Sense::click());
     let shown = ui.scope_builder(under, |ui| {
@@ -131,15 +153,16 @@ fn note(ui: &mut egui::Ui, toast: &Toast, width: f32) -> (egui::Response, bool) 
             })
             .inner
     });
-    let gone = shown.inner || shown.response.clicked();
-    (shown.response, gone)
+    let (cross, link) = shown.inner;
+    let gone = cross || shown.response.clicked();
+    (shown.response, gone, link)
 }
 
 /// The width of a button at the end of a note.
 const BUTTON: f32 = 20.0;
 
-/// What a note holds, in a line; true when its cross was clicked.
-fn parts(ui: &mut egui::Ui, toast: &Toast) -> bool {
+/// What a note holds, in a line: whether its cross was clicked, and which link.
+fn parts(ui: &mut egui::Ui, toast: &Toast) -> (bool, Option<usize>) {
     let colour = toast.tone.colour();
     let icon = match toast.tone {
         Tone::Busy => None,
@@ -161,6 +184,7 @@ fn parts(ui: &mut egui::Ui, toast: &Toast) -> bool {
     }
     let gap = ui.spacing().item_spacing.x;
     let buttons = if toast.passes { 2.0 } else { 1.0 };
+    let mut followed = None;
     ui.vertical(|ui| {
         ui.set_width(ui.available_width() - buttons * BUTTON - gap);
         ui.spacing_mut().item_spacing = vec2(0.0, 2.0);
@@ -169,6 +193,22 @@ fn parts(ui: &mut egui::Ui, toast: &Toast) -> bool {
         ui.add(egui::Label::new(text).selectable(false));
         if !toast.hint.is_empty() {
             ui.add(egui::Label::new(&toast.hint).selectable(false));
+        }
+        if !toast.links.is_empty() {
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing.x = 12.0;
+                for (i, words) in toast.links.iter().enumerate() {
+                    // Underlined at rest too, so it is seen to be one.
+                    let link = egui::Label::new(RichText::new(words).underline());
+                    let link = ui.add(link.selectable(false).sense(Sense::click()));
+                    if link
+                        .on_hover_cursor(egui::CursorIcon::PointingHand)
+                        .clicked()
+                    {
+                        followed = Some(i);
+                    }
+                }
+            });
         }
     });
     ui.spacing_mut().item_spacing.x = 0.0;
@@ -189,9 +229,10 @@ fn parts(ui: &mut egui::Ui, toast: &Toast) -> bool {
     }
     if toast.passes {
         // A click anywhere on the note does the same: this says it can.
-        return button(ui, line, icon::X, "Dismiss").clicked();
+        let cross = button(ui, line, icon::X, "Dismiss").clicked();
+        return (cross, followed);
     }
-    false
+    (false, followed)
 }
 
 /// A square button in a cell `line` tall, its edge over and under the line.
@@ -213,7 +254,7 @@ mod tests {
             ..Default::default()
         };
         let _ = ctx.run_ui(input, |ui| {
-            gone = show(ui.ctx(), Pos2::new(400.0, 400.0), 300.0, toasts);
+            gone = show(ui.ctx(), Pos2::new(400.0, 400.0), 300.0, toasts).gone;
         });
         gone
     }
@@ -238,11 +279,18 @@ mod tests {
     /// A click at `x` from the note's right edge and `y` over the corner:
     /// what was copied, and whether the note went.
     fn click(x: f32, y: f32) -> (Vec<String>, Vec<usize>) {
+        let note = Toast::new(Tone::Danger, "refused").hint("do this").passes();
+        let (copied, gone, _) = click_on(note, x, y);
+        (copied, gone)
+    }
+
+    /// [`click`] on any note, with the link that was followed.
+    fn click_on(note: Toast, x: f32, y: f32) -> (Vec<String>, Vec<usize>, Option<usize>) {
         let ctx = Context::default();
         theme::apply(&ctx);
-        let toasts = [Toast::new(Tone::Danger, "refused").hint("do this").passes()];
+        let toasts = [note];
         let corner = Pos2::new(400.0, 400.0);
-        let (mut copied, mut gone) = (Vec::new(), Vec::new());
+        let (mut copied, mut gone, mut link) = (Vec::new(), Vec::new(), None);
         let pos = corner - vec2(x, y);
         for step in 0..6 {
             let button = |pressed| egui::Event::PointerButton {
@@ -263,7 +311,9 @@ mod tests {
                 ..Default::default()
             };
             let output = ctx.run_ui(input, |ui| {
-                gone.extend(show(ui.ctx(), corner, 300.0, &toasts));
+                let answer = show(ui.ctx(), corner, 300.0, &toasts);
+                gone.extend(answer.gone);
+                link = link.or(answer.followed.map(|(_, link)| link));
             });
             for command in output.platform_output.commands {
                 if let egui::OutputCommand::CopyText(text) = command {
@@ -271,7 +321,18 @@ mod tests {
                 }
             }
         }
-        (copied, gone)
+        (copied, gone, link)
+    }
+
+    #[test]
+    fn a_link_is_followed_and_the_note_stays() {
+        let note = Toast::new(Tone::Success, "saved")
+            .link("Open")
+            .link("Show")
+            .passes();
+        // The start of the second line, past the icon.
+        let (copied, gone, link) = click_on(note, 280.0, 24.0);
+        assert_eq!((copied.len(), gone.len(), link), (0, 0, Some(0)));
     }
 
     #[test]
