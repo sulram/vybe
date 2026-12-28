@@ -15,6 +15,7 @@ use egui::{
 use crate::{
     cycle::{self, Cycle},
     theme,
+    widget::IconButton,
 };
 
 /// How the sections of a group stand apart.
@@ -24,6 +25,9 @@ pub enum Look {
     /// while the section is closed, and gives way as it opens.
     #[default]
     Line,
+    /// For a group in the body of a card: a thin line over each, and none under the
+    /// last, where the card ends.
+    Inside,
     /// Each on a raised card, with its summary always under the title. It
     /// takes more height, and sets the sections further apart.
     Card,
@@ -34,6 +38,8 @@ pub struct Section<'a> {
     title: &'a str,
     summary: String,
     clock: Option<Cycle<'a>>,
+    trace: Vec<f32>,
+    button: Option<(IconButton<'a>, &'a mut bool)>,
     open: bool,
 }
 
@@ -44,6 +50,8 @@ impl<'a> Section<'a> {
             title,
             summary: String::new(),
             clock: None,
+            trace: Vec::new(),
+            button: None,
             open: false,
         }
     }
@@ -55,11 +63,25 @@ impl<'a> Section<'a> {
     }
 
     /// A clock inside, on the head too: a small dial by the chevron, and what
-    /// it reads as the summary. In a group of [`Look::Line`] both go as the
+    /// it reads as the summary. In a group with no cards both go as the
     /// section opens.
     pub fn clock(mut self, cycle: Cycle<'a>) -> Self {
         self.summary = format!("{} {}", cycle.name(), cycle.reads());
         self.clock = Some(cycle);
+        self
+    }
+
+    /// A line that moves inside, small on the head while the section is closed: its
+    /// heights from -1 to 1, as [`scope::trace`](crate::scope::trace) gives them.
+    pub fn trace(mut self, trace: Vec<f32>) -> Self {
+        self.trace = trace;
+        self
+    }
+
+    /// A button on the head, by the chevron, for what is wanted with the section closed
+    /// too: a mute. `clicked` says whether it was, and the section stays as it is.
+    pub fn button(mut self, button: IconButton<'a>, clicked: &'a mut bool) -> Self {
+        self.button = Some((button, clicked));
         self
     }
 
@@ -117,7 +139,7 @@ impl Sections {
         ui.scope(|ui| {
             let inside = ui.spacing().item_spacing;
             ui.spacing_mut().item_spacing.y = match self.look {
-                Look::Line => 0.0,
+                Look::Line | Look::Inside => 0.0,
                 Look::Card => 8.0,
             };
             add(&mut List {
@@ -143,8 +165,16 @@ pub struct List<'u> {
 }
 
 impl List<'_> {
+    pub fn ctx(&self) -> &egui::Context {
+        self.ui.ctx()
+    }
+
     /// Adds a section; what `body` gives, while any of it is in sight.
-    pub fn add<R>(&mut self, section: Section<'_>, body: impl FnOnce(&mut Ui) -> R) -> Option<R> {
+    pub fn add<R>(
+        &mut self,
+        mut section: Section<'_>,
+        body: impl FnOnce(&mut Ui) -> R,
+    ) -> Option<R> {
         let id = self.id.with(section.title);
         let mut state = CollapsingState::load_with_default_open(self.ui.ctx(), id, section.open);
         match self.ask {
@@ -164,7 +194,16 @@ impl List<'_> {
         let inside = self.inside;
         let shown = frame.show(self.ui, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
-            let (rect, clicked) = head(ui, &mut state, &section, card);
+            let edge = Stroke::new(1.0, theme::BORDER_SUBTLE);
+            let line = |ui: &mut Ui| {
+                let size = vec2(ui.available_width(), 1.0);
+                let (line, _) = ui.allocate_exact_size(size, Sense::hover());
+                ui.painter().hline(line.x_range(), line.center().y, edge);
+            };
+            if self.group.look == Look::Inside {
+                line(ui);
+            }
+            let (rect, clicked) = head(ui, &mut state, &mut section, card);
             if clicked {
                 let open = state.is_open();
                 let ask = if self.group.one {
@@ -178,7 +217,6 @@ impl List<'_> {
                 }
                 ui.request_repaint();
             }
-            let edge = Stroke::new(1.0, theme::BORDER_SUBTLE);
             let shown = state.show_body_unindented(ui, |ui| {
                 let margin = if card {
                     ui.painter().hline(rect.x_range(), rect.bottom(), edge);
@@ -186,7 +224,7 @@ impl List<'_> {
                 } else {
                     Margin {
                         top: 2,
-                        bottom: 16,
+                        bottom: if self.group.look == Look::Line { 16 } else { 4 },
                         ..Margin::ZERO
                     }
                 };
@@ -200,10 +238,8 @@ impl List<'_> {
                     })
                     .inner
             });
-            if !card {
-                let size = vec2(ui.available_width(), 1.0);
-                let (line, _) = ui.allocate_exact_size(size, Sense::hover());
-                ui.painter().hline(line.x_range(), line.center().y, edge);
+            if self.group.look == Look::Line {
+                line(ui);
             }
             shown.map(|shown| shown.inner)
         });
@@ -218,7 +254,12 @@ const GAP: f32 = 12.0;
 
 /// Draws the head and turns the section on a click: where it stands, and
 /// whether it was clicked.
-fn head(ui: &mut Ui, state: &mut CollapsingState, section: &Section, card: bool) -> (Rect, bool) {
+fn head(
+    ui: &mut Ui,
+    state: &mut CollapsingState,
+    section: &mut Section,
+    card: bool,
+) -> (Rect, bool) {
     let height = if card && !section.summary.is_empty() {
         46.0
     } else {
@@ -251,6 +292,15 @@ fn head(ui: &mut Ui, state: &mut CollapsingState, section: &Section, card: bool)
     let (left, right) = (rect.left() + edge, rect.right() - edge);
     let sign = pos2(right - 7.0, rect.center().y);
     let mut room = right - 14.0 - GAP - left;
+    if let Some((button, clicked)) = section.button.take() {
+        const SIDE: f32 = 24.0;
+        let middle = pos2(left + room - SIDE / 2.0, rect.center().y);
+        let place = Rect::from_center_size(middle, Vec2::splat(SIDE));
+        // Over the head, which takes no click there, and out of the layout.
+        let mut over = ui.new_child(egui::UiBuilder::new().max_rect(place));
+        *clicked = over.add(button.side(SIDE)).clicked();
+        room -= SIDE + GAP;
+    }
     let painter = ui.painter();
     if let Some(clock) = &section.clock {
         // By the chevron, so it stands still whatever the summary reads.
@@ -258,6 +308,20 @@ fn head(ui: &mut Ui, state: &mut CollapsingState, section: &Section, card: bool)
         let shown = if card { 1.0 } else { 1.0 - how };
         clock.paint_ring(painter, middle, cycle::SMALL, shown);
         room -= cycle::SMALL + 8.0;
+    }
+    if !section.trace.is_empty() {
+        // Its room is kept while it is open, so the summary is cut at one place.
+        let size = vec2(64.0, 22.0);
+        let middle = pos2(left + room - size.x / 2.0, rect.center().y);
+        let place = Rect::from_center_size(middle, size);
+        let last = (section.trace.len() - 1).max(1) as f32;
+        let points = section.trace.iter().enumerate().map(|(i, height)| {
+            let x = place.left() + size.x * i as f32 / last;
+            pos2(x, middle.y - height * size.y / 2.0)
+        });
+        let colour = theme::TEXT.gamma_multiply(1.0 - how);
+        painter.add(Shape::line(points.collect(), Stroke::new(1.0, colour)));
+        room -= size.x + GAP;
     }
     let title = FontId::new(13.0, FontFamily::Monospace);
     let summary = FontId::new(if card { 11.0 } else { 12.0 }, FontFamily::Proportional);
@@ -444,6 +508,51 @@ mod tests {
             panel.click(panel.last(), Modifiers::NONE);
             assert_eq!(panel.open(), [true, false, true]);
         }
+    }
+
+    #[test]
+    fn the_button_on_a_head_is_clicked_and_the_section_stays() {
+        let ctx = egui::Context::default();
+        theme::apply(&ctx);
+        let (mut clicks, mut open) = (0, false);
+        let mut frame = |at: Pos2, pressed: Option<bool>, time: f64| {
+            let mut events = vec![Event::PointerMoved(at)];
+            events.extend(pressed.map(|pressed| Event::PointerButton {
+                pos: at,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            }));
+            let input = RawInput {
+                time: Some(time),
+                events,
+                ..Default::default()
+            };
+            let _ = ctx.run_ui(input, |ui| {
+                ui.set_max_width(280.0);
+                let mut clicked = false;
+                Sections::new("test").look(Look::Card).show(ui, |list| {
+                    let button = IconButton::new(crate::icon::VOLUME).says("Mute");
+                    let section = Section::new("Sound").button(button, &mut clicked);
+                    open = list.add(section, |_| ()).is_some();
+                });
+                clicks += usize::from(clicked);
+            });
+            (clicks, open)
+        };
+        // The button is left of the chevron, and the rest is the head's.
+        let mut after = (0, false);
+        for (x, from) in [(236.0, 1.0), (100.0, 2.0)] {
+            let at = pos2(x, 20.0);
+            for (i, pressed) in [None, Some(true), Some(false), None, None]
+                .iter()
+                .enumerate()
+            {
+                after = frame(at, *pressed, from + i as f64 * 0.1);
+            }
+            assert_eq!(after, (1, x < 200.0), "{x}");
+        }
+        assert!(after.1);
     }
 
     #[test]

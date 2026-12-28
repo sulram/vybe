@@ -38,7 +38,11 @@ pub mod icon;
 #[cfg(feature = "theme")]
 pub mod keys;
 #[cfg(feature = "theme")]
+pub mod knob;
+#[cfg(feature = "theme")]
 pub mod row;
+#[cfg(feature = "theme")]
+pub mod scope;
 #[cfg(feature = "theme")]
 pub mod section;
 #[cfg(feature = "theme")]
