@@ -1,11 +1,11 @@
 //! The design system on screen: every colour, letter, icon and control the
 //! crate gives, live, drawn by the crate itself.
 //!
-//! - `cargo run --example gallery` opens the window, and `-- cycle` after it
+//! - `cargo run -p vybe-gallery` opens the window, and `-- cycle` after it
 //!   opens it at a page.
-//! - `cargo web --example gallery` opens it in a browser, each page at an address
-//!   of its own: `#cycle`, or `#showcase?palette=ember&wind=1.2`.
-//! - `cargo run --example gallery -- --png <folder>` writes a picture of each
+//! - `vybe run --web -p vybe-gallery` opens it in a browser, each page at an
+//!   address of its own: `#cycle`, or `#showcase?palette=ember&wind=1.2`.
+//! - `cargo run -p vybe-gallery -- --png <folder>` writes a picture of each
 //!   page, to compare before and after a change of the theme.
 
 use std::sync::{Arc, Mutex};
@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use vybe_core::{target::Capture, wgpu};
 use vybe_egui::cycle::{Count, Cycle};
-use vybe_egui::floating::floating;
+use vybe_egui::floating::Floating;
 use vybe_egui::row::{cells, row, row_with, value};
 use vybe_egui::section::{self, Section, Sections};
 use vybe_egui::toast::{self, Toast, Tone};
@@ -570,9 +570,12 @@ impl Gallery {
             return;
         }
         if ctx.embed_viewports() {
-            floating(ctx, "A second window", [420.0, 240.0], 330.0, |ui| {
-                contents(ui, &mut self.second.lock().unwrap());
-            });
+            let mut second = self.second.lock().unwrap();
+            let mut open = true;
+            let panel = Floating::new("A second window").at([420.0, 240.0]);
+            let panel = panel.width(330.0).open(&mut open);
+            panel.show(ctx, |ui| shared(ui, &mut second));
+            second.open = open;
             return;
         }
         let id = egui::ViewportId::from_hash_of("second");
@@ -1520,11 +1523,9 @@ fn pictures(folder: &std::path::Path) -> Result<(), String> {
     Ok(())
 }
 
-const USAGE: &str = "usage: gallery [<page>[?<settings>] | --png <folder>]";
+const USAGE: &str = "usage: vybe-gallery [<page>[?<settings>] | --png <folder>]";
 
 fn main() -> Result<(), String> {
-    #[cfg(target_arch = "wasm32")]
-    console_error_panic_hook::set_once();
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         ["--png", folder] => pictures(folder.as_ref()),
@@ -1540,7 +1541,7 @@ fn main() -> Result<(), String> {
                 vybe_window::go_to(page);
             }
             let mut gallery = Gallery::new();
-            vybe_egui::window::run("vybe-egui gallery", SIZE, move |ui| gallery.at_address(ui))
+            vybe_egui::window::run("Vybe Gallery", SIZE, move |ui| gallery.at_address(ui))
                 .map_err(|e| e.to_string())
         }
         _ => Err(USAGE.to_string()),

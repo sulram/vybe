@@ -26,19 +26,9 @@ egui-winit = { version = "0.35", optional = true }
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 egui-winit = { version = "0.35", optional = true, default-features = false, features = ["links"] }
 
-[target.'cfg(target_arch = "wasm32")'.dev-dependencies]
-console_error_panic_hook = "0.1" # a panic said in the page's console
-
 [dev-dependencies]
 vybe-core = { workspace = true, features = ["floor"] } # the shader held to WebGL2
-png = "0.18" # the picture the gallery writes
 pollster = "0.4"
-ttf-parser = "0.25" # the names of the whole icon font, for the gallery
-
-[[example]]
-name = "gallery"
-required-features = ["theme", "winit"]
-test = true
 
 [features]
 default = ["winit", "theme"]

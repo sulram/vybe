@@ -7,7 +7,7 @@ egui on the [vybe](https://github.com/sulram/vybe) core, with the look of the Te
 See everything live: this page, where every control works and the stones are dragged, and then one page for each kind of control:
 
 ```sh
-cargo run -p vybe-egui --example gallery
+cargo run -p vybe-gallery
 ```
 
 `-- --png <folder>` writes a picture of each page.
@@ -73,7 +73,7 @@ What is not in this table is egui's own, and wears the theme with no setup: `ui.
 | A panel taller than its room | `widget::scroll` | Scroll |
 | Rows inside rows, renamed and dragged | `tree::Tree` | Tree |
 | A note over the window | `toast::show` | Toasts |
-| A panel over the picture, moved and folded | `floating::floating`, in place of `egui::Window` | Windows, inside this one |
+| A panel over the picture, moved and folded | `floating::Floating`, in place of `egui::Window`; `open` gives it a button that closes it | Windows, inside this one |
 | A window to read and close, such as About | `floating::dialog` | Keys |
 | A second window of the system | egui's `ctx.show_viewport_deferred`, inside `window::run` | Windows |
 | A colour | the constants of `theme`, such as `theme::TEXT_MUTED` | Colours |

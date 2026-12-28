@@ -72,5 +72,6 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Clippy
         run: |
-          cargo clippy --target wasm32-unknown-unknown -p vybe-core -p vybe-window -p vybe-egui
-          cargo clippy --target wasm32-unknown-unknown -p vybe-egui --example gallery
+          cargo clippy --target wasm32-unknown-unknown -p vybe-core -p vybe-window -p vybe-egui -p vybe-sketch
+          cargo clippy --target wasm32-unknown-unknown -p vybe-gallery
+          cargo clippy --target wasm32-unknown-unknown -p vybe-sketch --examples

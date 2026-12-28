@@ -1,0 +1,30 @@
+# The design system on screen, as a program to open and to show: every colour,
+# letter, icon and control of vybe-egui, in a window or a browser.
+[package]
+name = "vybe-gallery"
+version = "0.0.6"
+edition = "2024"
+rust-version = "1.92"
+description = "Every control of vybe-egui, live, in a window or a browser."
+authors = ["Marlus Araujo"]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/sulram/vybe"
+publish = false
+
+# The application, made by `scripts/package.py`.
+[package.metadata.packager]
+productName = "Vybe Gallery"
+identifier = "vybe.gallery"
+formats = ["app"]
+
+[package.metadata.packager.macos]
+minimumSystemVersion = "12.0"
+signingIdentity = "-" # this machine alone; a Developer ID for anyone's
+
+[dependencies]
+vybe-core.workspace = true
+vybe-egui.workspace = true
+vybe-window.workspace = true
+png = "0.18"         # the pictures of `--png`
+pollster = "0.4"     # blocks on wgpu's async, for them
+ttf-parser = "0.25"  # the names of the whole icon font

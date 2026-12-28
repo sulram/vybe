@@ -19,7 +19,7 @@
 //!   that is its interface and nothing else, and the windows it opens beside
 //!   it by egui's `show_viewport_deferred`.
 //!
-//! `cargo run --example gallery` opens every one of them in a window.
+//! `vybe-gallery`, in the repository, opens every one of them in a window.
 
 use std::collections::HashMap;
 
