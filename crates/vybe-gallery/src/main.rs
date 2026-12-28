@@ -1209,8 +1209,7 @@ impl Gallery {
                 ui.label("named");
                 ui.vertical(|ui| {
                     ui.set_max_width(200.0);
-                    widget::named(ui, "Distance", &mut self.far, -6.0);
-                    theme::slider(ui, egui::Slider::new(&mut self.far, -80.0..=80.0));
+                    widget::slider(ui, "Distance", &mut self.far, -80.0..=80.0, 2, -6.0);
                 });
                 ui.end_row();
 

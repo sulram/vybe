@@ -63,7 +63,7 @@ What is not in this table is egui's own, and wears the theme with no setup: `ui.
 | The top of a panel: a title, a mark, a bar | `widget::head` | every page |
 | Text to type | `widget::text_field` | Controls |
 | Text of more than a line, in a box that is pulled taller | `text_area::TextArea` | Controls |
-| A slider | `theme::slider` | Controls |
+| A slider | `theme::slider`; with its name over it and a way back to its rest, `widget::slider` | Controls |
 | Many values in little room, as on an instrument | `knob::Knob`, in `row::cells` | Audio |
 | An angle | `ruler::Ruler`: a tape without an end, free with an inertia or stiff with a `step`; `compact` takes the room of a slider. It says when a mark goes by, for a program that plays a click | Ruler |
 | Something wanted with a section closed too | `Section::button`; for a sound, with `IconButton::mute` | Audio |

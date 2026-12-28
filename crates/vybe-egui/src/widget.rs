@@ -416,6 +416,24 @@ pub fn named<T: PartialEq>(ui: &mut Ui, name: &str, value: &mut T, rest: T) -> b
     back
 }
 
+/// A value by its name, with a slider under it and a way back to `rest`.
+pub fn slider<N: egui::emath::Numeric>(
+    ui: &mut Ui,
+    name: &str,
+    value: &mut N,
+    range: std::ops::RangeInclusive<N>,
+    decimals: usize,
+    rest: N,
+) -> Response {
+    let back = named(ui, name, value, rest);
+    let slider = egui::Slider::new(value, range).max_decimals(decimals);
+    let mut response = theme::slider(ui, slider);
+    if back {
+        response.mark_changed();
+    }
+    response
+}
+
 /// The title of a page or a panel: in capitals, bold and in the colour of what is
 /// read first. Write the name as it is said.
 pub fn title(ui: &mut Ui, name: &str) -> Response {
