@@ -2035,6 +2035,34 @@ mod tests {
     }
 
     #[test]
+    fn a_loop_is_as_bright_on_a_faster_screen() {
+        use crate::sugar::{Flatten, Swirl, circle};
+        use vybe_core::device;
+
+        let instance = wgpu::Instance::default();
+        if pollster::block_on(device::try_request(&instance, None)).is_err() {
+            eprintln!("no GPU here: not checked");
+            return;
+        }
+        let [slow, fast] = [60_u32, 240].map(|rate| {
+            let mut gpu = Headless::new(64, 64, None, false);
+            let still = Swirl {
+                decay: 0.001,
+                angle: 0.0,
+                scale: 1.0,
+            };
+            let faint = circle(0.3).alpha(0.04).render().feedback(still);
+            gpu.engine().set_recipe(faint.flatten());
+            let rate = rate as f32;
+            let frames = (0..=rate as u32).map(|i| gpu.render(i as f32 / rate, 1.0 / rate, true));
+            let shown = frames.last().flatten().expect("captured").rgba;
+            i32::from(shown[(32 * 64 + 32) * 4])
+        });
+        assert!((40..220).contains(&slow), "{slow}");
+        assert!((slow - fast).abs() <= 12, "{slow} at 60, {fast} at 240");
+    }
+
+    #[test]
     fn a_device_at_the_floor_draws_the_same_picture() {
         use crate::sugar::{Flatten, Swirl, circle, layers, line};
         use vybe_core::device;

@@ -85,8 +85,10 @@ fn fs(in: VsOut) -> @location(0) vec4<f32> {
     // The trail: previous frame displaced, dimmed by the decay.
     let trail = textureSample(prev_tex, samp, src + 0.5) * decay;
 
-    // The energy source: whatever the chain rendered this frame.
-    let source = textureSample(source_tex, samp, in.uv);
+    // The energy source: whatever the chain rendered this frame. What it gives is light
+    // per second, in the measure of a screen of 60 pictures: a faster one adds more
+    // often, and less each time, or the same loop would be twice as bright on it.
+    let source = textureSample(source_tex, samp, in.uv) * (frame.dt * 60.0);
 
     let out = trail + source;
     // Premultiplied: rgb may glow past 1 (fine), but coverage saturates at 1.
