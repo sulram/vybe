@@ -44,6 +44,8 @@ pub mod keys;
 #[cfg(feature = "theme")]
 pub mod knob;
 #[cfg(feature = "theme")]
+pub mod meter;
+#[cfg(feature = "theme")]
 pub mod row;
 #[cfg(feature = "theme")]
 pub mod ruler;
