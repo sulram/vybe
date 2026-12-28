@@ -51,6 +51,9 @@ pub const HEAD: f32 = 48.0;
 /// words then line up with the title.
 pub const SIDE: i8 = 16;
 
+/// JetBrains Mono, the file of the font, for a program that sets letters of its own.
+pub const MONO: &[u8] = include_bytes!("../fonts/JetBrainsMono-Regular.ttf");
+
 /// The family of the bold cut of Space Grotesk, for headings.
 pub fn heading() -> FontFamily {
     FontFamily::Name("heading".into())
@@ -68,10 +71,7 @@ pub fn apply(ctx: &egui::Context) {
             "space-grotesk-bold",
             &include_bytes!("../fonts/SpaceGrotesk-Bold.ttf")[..],
         ),
-        (
-            "jetbrains-mono",
-            &include_bytes!("../fonts/JetBrainsMono-Regular.ttf")[..],
-        ),
+        ("jetbrains-mono", MONO),
         ("lucide", crate::icon::FONT),
     ] {
         fonts
