@@ -201,27 +201,28 @@ impl Gallery {
     }
 
     /// The interface at the address the person is at, which follows the page they
-    /// choose and what they set on the showcase.
+    /// choose and what they set on the showcase. Each is a step, taken as a control
+    /// is let go, so the browser's back undoes the last one.
     fn at_address(&mut self, ui: &mut egui::Ui) {
         let now = vybe_window::address();
         if self.at.as_ref() != Some(&now) {
             self.page = Page::at(&now);
             if self.page == Page::Showcase {
                 self.showcase.read(vybe_window::params(&now));
+                // As the gallery writes it, and no step: back would end up here.
+                vybe_window::restate(&self.address());
             }
-            self.at = Some(now);
+            self.at = Some(vybe_window::address());
         }
         let asked = self.page;
         self.ui(ui);
-        let held = ui.input(|input| input.pointer.any_down());
-        if self.page != asked {
+        let set = self.page == Page::Showcase
+            && !ui.input(|input| input.pointer.any_down())
+            && self.at != Some(self.address());
+        if self.page != asked || set {
             vybe_window::go_to(&self.address());
-        } else if self.page == Page::Showcase && !held && self.at != Some(self.address()) {
-            vybe_window::restate(&self.address());
-        } else {
-            return;
+            self.at = Some(vybe_window::address());
         }
-        self.at = Some(vybe_window::address());
     }
 
     fn address(&self) -> String {

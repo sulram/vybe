@@ -21,7 +21,8 @@ pub fn address() -> String {
 }
 
 /// Goes to another address, a step the browser's back undoes. The one it is at
-/// changes nothing.
+/// changes nothing. For a setting, call it as its control is let go: each call is
+/// a step.
 pub fn go_to(address: &str) {
     #[cfg(target_arch = "wasm32")]
     if let Some(page) = web_sys::window() {
@@ -32,9 +33,8 @@ pub fn go_to(address: &str) {
     address.clone_into(&mut KEPT.lock().unwrap_or_else(|e| e.into_inner()));
 }
 
-/// Says the same place in other words, as a setting changes: the browser's back
-/// skips it. Call it when a control is let go, and not all along a drag, which a
-/// browser may refuse.
+/// Says the same place in other words, with no step: what the browser's back would
+/// only repeat. Not all along a drag, which a browser may refuse.
 pub fn restate(address: &str) {
     #[cfg(target_arch = "wasm32")]
     if let Some(history) = web_sys::window().and_then(|page| page.history().ok()) {

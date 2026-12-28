@@ -93,7 +93,7 @@ It asks for `rustup target add wasm32-unknown-unknown` and for `wasm-bindgen-cli
 - `std::time::Instant` stops the program: use `vybe_window::Instant`, the same one on a desktop.
 - There is no disk and no thread.
 
-`address()` is what follows the `#` of the page's address, and `go_to("cycle")` changes it: a link opens the program at a page, and the browser's back and forward move through them. Ask for it at each frame. What a page shows fits after a `?`, as in `river?wind=0.6`: `params` reads it, and `restate` writes it with no step for the back button. On a desktop the same calls keep the word, and a program may take the first one from its command line, as the gallery does.
+`address()` is what follows the `#` of the page's address, and `go_to("cycle")` changes it: a link opens the program at a page, and the browser's back and forward move through them. Ask for it at each frame. What a page shows fits after a `?`, as in `river?wind=0.6`: `params` reads it, `go_to` writes it as a step the back button undoes, and `restate` with none. On a desktop the same calls keep the word, and a program may take the first one from its command line, as the gallery does.
 
 ## An icon
 
