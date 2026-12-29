@@ -48,7 +48,7 @@ window = ["dep:vybe-window"] # `vybe::window`: a window, its loop and the screen
 sketch = ["dep:vybe-sketch"] # `vybe::sketch`: the chains and the .vy patches
 tweak = ["sketch", "vybe-sketch?/tweak"] # sliders over a sketch
 egui = ["dep:vybe-egui"]     # `vybe::egui`: the interface, its look and controls
-video = ["dep:vybe-video"]   # `vybe::video`: needs GStreamer on the machine
+video = ["dep:vybe-video"]   # `vybe::video`: GStreamer on the machine plays it
 io = ["dep:vybe-io"]         # `vybe::io`: OSC, and a calibration on disk
 
 # egui lays an interface out on the CPU each frame, slow in an unoptimised build.

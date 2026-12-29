@@ -8,9 +8,9 @@ A workspace of crates cut by dependency: each heavier or stranger dependency (a 
 | `vybe-window` | a window and its surface, a loop, the screens | `vybe-core`, winit |
 | `vybe-sketch` | the chains, the `.vy` patches, their window and headless render | `vybe-window` |
 | `vybe-egui` | egui on the core, with a look, controls and windows | `vybe-core`, `vybe-window`, egui |
-| `vybe-video` | video with sound | `vybe-core`, GStreamer |
+| `vybe-video` | video with sound | `vybe-core`, and GStreamer as it runs |
 | `vybe-io` | OSC, and a projector's calibration on disk | rosc |
-| `vybe-cli` | the `vybe` command: run, render and check a patch | `vybe-sketch` |
+| `vybe-cli` | the `vybe` command: a program in a window or a browser, and a patch | `vybe-sketch`, `vybe-video` |
 | `vybe` | one name for the set, by feature; it holds no code | the libraries above |
 
 A library depends on `vybe-core`; a program may use `vybe`. The core opens no window, owns no loop and knows no file format.

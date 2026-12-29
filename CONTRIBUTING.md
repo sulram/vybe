@@ -15,7 +15,7 @@ How the crates are cut, and the terms: [ARCHITECTURE.md](docs/ARCHITECTURE.md). 
 
 - `cargo fmt --all --check`
 - `cargo clippy --workspace --all-targets --all-features`
-- `cargo test --workspace --all-features`; it needs GStreamer (`brew install gstreamer`)
+- `cargo test --workspace --all-features`; the tests of video need GStreamer (`brew install gstreamer`)
 - `cargo test -p vybe-sketch --test pairs -- --ignored`, on a machine with a GPU: a chain and its patch give the same pixels
 - For a change that shows, render a picture and look at it
 

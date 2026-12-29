@@ -12,27 +12,12 @@ use super::{
     did_you_mean, resolve_frames,
 };
 
-/// What the program doing the checking can actually play — so the checker
-/// calls an error only what *will* fail here.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct Support {
-    /// A video decoder is linked and started (`vybe-video`).
-    pub video: bool,
-}
-
-/// Reads `patch` for mistakes, for a program with no optional support at all.
-/// See [`check_with`].
-pub fn check(patch: &Patch, base: &Path) -> Vec<Diagnostic> {
-    check_with(patch, base, Support::default())
-}
-
 /// Reads `patch` for mistakes. Media paths resolve against `base` (the patch's
 /// own folder). Sorted by line; [`Severity::Error`] means it will not run.
-pub fn check_with(patch: &Patch, base: &Path, support: Support) -> Vec<Diagnostic> {
+pub fn check(patch: &Patch, base: &Path) -> Vec<Diagnostic> {
     let mut checker = Checker {
         patch,
         base,
-        support,
         found: Vec::new(),
     };
     checker.names();
@@ -64,7 +49,6 @@ enum Kind {
 struct Checker<'a> {
     patch: &'a Patch,
     base: &'a Path,
-    support: Support,
     found: Vec<Diagnostic>,
 }
 
@@ -285,7 +269,7 @@ impl Checker<'_> {
             for arg in &modifier.args {
                 self.number(arg, line);
             }
-            let sounds = source.kind == SourceKind::Video && self.support.video;
+            let sounds = source.kind == SourceKind::Video;
             if matches!(modifier.kind, ModKind::Mute | ModKind::Vol) && !sounds {
                 self.found.push(Diagnostic::note(
                     line,
@@ -308,7 +292,7 @@ impl Checker<'_> {
                     );
                 }
             }
-            SourceKind::Video if self.support.video => {
+            SourceKind::Video => {
                 if !self.base.join(text).is_file() {
                     self.found.push(
                         Diagnostic::error(
@@ -321,17 +305,6 @@ impl Checker<'_> {
                         .help("the path is relative to the patch's own folder"),
                     );
                 }
-            }
-            SourceKind::Video => {
-                self.found.push(
-                    Diagnostic::error(
-                        line,
-                        format!("`video {text}`: this build can't decode video"),
-                    )
-                    .help(
-                        "the `vybe` command plays video through GStreamer:\n    macOS: brew install gstreamer\n    Debian / Raspberry Pi OS: apt install gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav",
-                    ),
-                );
             }
             SourceKind::Text => self.found.push(
                 Diagnostic::warning(line, "`text` arrives with Draw — it draws nothing yet")
@@ -532,20 +505,9 @@ mod tests {
     }
 
     #[test]
-    fn video_without_a_decoder_says_how_to_get_one() {
-        let e = errors("v = video agua.mp4 loop");
-        assert!(
-            e[0].help
-                .as_ref()
-                .unwrap()
-                .contains("brew install gstreamer")
-        );
-    }
-
-    #[test]
-    fn video_with_a_decoder_only_needs_its_file() {
+    fn a_video_needs_its_file() {
         let patch = parse("v = video nowhere.mp4 loop vol .5").expect("parses");
-        let found = check_with(&patch, Path::new("."), Support { video: true });
+        let found = check(&patch, Path::new("."));
         let errors: Vec<_> = found
             .iter()
             .filter(|d| d.severity == Severity::Error)
@@ -559,7 +521,7 @@ mod tests {
     #[test]
     fn a_video_cannot_be_scrubbed() {
         let patch = parse("t = osc /t\nv = video a.mp4\nw = v@t").expect("parses");
-        let found = check_with(&patch, Path::new("."), Support { video: true });
+        let found = check(&patch, Path::new("."));
         assert!(
             found
                 .iter()

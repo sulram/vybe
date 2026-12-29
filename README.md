@@ -77,7 +77,7 @@ brings a part, and what is off is neither fetched nor compiled:
 | `sketch` | `vybe::sketch` | [`vybe-sketch`](https://crates.io/crates/vybe-sketch) | the chains and the `.vy` patches, with their window |
 | `tweak` | `tune("reach", 0.3, 0.0..=1.0)` inside `live` | `vybe-sketch`, on `vybe-egui` | a slider over the running sketch for each value you name |
 | `egui` | `vybe::egui` | [`vybe-egui`](https://crates.io/crates/vybe-egui) | interfaces: egui with a look, controls and windows of its own |
-| `video` | `vybe::video` | [`vybe-video`](https://crates.io/crates/vybe-video) | video with sound; needs GStreamer on the machine |
+| `video` | `vybe::video` | [`vybe-video`](https://crates.io/crates/vybe-video) | video with sound; GStreamer on the machine plays it |
 | `io` | `vybe::io` | [`vybe-io`](https://crates.io/crates/vybe-io) | OSC, in and out; a projector's calibration on disk |
 
 Each crate works by itself too: a library stands on `vybe-core`, a program
@@ -123,11 +123,11 @@ vybe api                                              # the whole vocabulary
 same pixels.
 
 **Video, with its sound.** `main = video clip.mov fit vol .8` plays a file through
-GStreamer, and its volume follows the scene's fade. It needs GStreamer installed
-(`brew install gstreamer`; on Debian / Raspberry Pi OS the `gstreamer1.0-*`
-packages); without it, `cargo build -p vybe-cli --no-default-features` builds a
-`vybe` that runs every patch that has no `video`. `cargo run -p vybe-video
---example probe -- clip.mov` tells you whether a file will play.
+GStreamer, and its volume follows the scene's fade. GStreamer is
+looked for when a video opens; where there is none, the rest of the patch plays
+and a message says how to install it (`brew install gstreamer` on macOS).
+`cargo run -p vybe-video --example probe -- clip.mov` tells you whether a file
+will play.
 
 **Syntax highlighting** for `.vy` in VS Code (and anything that reads TextMate
 grammars): `ln -s "$PWD/editors/vscode" ~/.vscode/extensions/vybe-vy`, then

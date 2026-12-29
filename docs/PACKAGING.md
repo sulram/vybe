@@ -16,11 +16,11 @@ The application is in `target/package/`. On macOS [cargo-packager](https://githu
 | `scripts/package.py` | builds, gathers GStreamer and the licence texts, writes the configuration and calls the packager |
 | `scripts/licences.py` | writes the licences of every crate in the program |
 | `cargo packager` | makes the bundle, signs each library and the whole, notarizes with Apple's credentials |
-| `vybe_video::use_bundled` | tells GStreamer, as the program starts, to use the copy inside |
+| `vybe_video::use_bundled` | tells GStreamer, as the program starts, to use the plugins inside |
 
 ## A new application
 
-1. Once a machine: Python 3.11 or later, and on macOS `cargo install cargo-packager --locked` and `brew install gstreamer` where there is video.
+1. Once a machine: Python 3.11 or later, and on macOS `cargo install cargo-packager --locked`. To carry GStreamer, its own build too ([below](#gstreamer-inside)).
 2. In the program's `Cargo.toml`:
 
    ```toml
@@ -112,7 +112,7 @@ A crate that brings such a thing declares it the same way, for every program on 
 ## GStreamer inside
 
 - The script copies the plugins listed in its `PLUGINS` and every library they ask for, 28 MB on macOS, found in the copy inside. They play H.264, HEVC, AAC and ProRes from MP4 and MOV. A format that does not play asks for one more plugin in the list.
-- What goes inside is GStreamer's own build, which runs on old systems and keeps the licence of each part in `share/licenses/`. On macOS it is the runtime and the development packages of [its download page](https://gstreamer.freedesktop.org/download/), found in `/Library/Frameworks` or in `~/Library/Frameworks`; the program is built against it, whatever GStreamer the machine has to develop with.
+- What goes inside is GStreamer's own build, which runs on old systems and keeps the licence of each part in `share/licenses/`. On macOS it is the runtime and the development packages of [its download page](https://gstreamer.freedesktop.org/download/), found in `/Library/Frameworks` or in `~/Library/Frameworks`. The machine may have another to develop with: the program finds the copy inside first.
 - The application takes the half of each library for its own processor and asks for the oldest macOS all of them run on, which the script prints.
 - On macOS `libav` stays out, since the system decodes everything. The script stops if a library asks for one under the GPL.
 - The licences come by the table in the script that says which folder each library comes from: a new library stops the script until it has its line.
@@ -128,13 +128,13 @@ The application is a folder, `target/package/<productName>/` or `<out>/<productN
 
 Python is `python` there: `scripts/app.sh` takes whichever of `python3` and `python` runs.
 
-GStreamer comes from its own installer, `winget install gstreamerproject.gstreamer`, which the script finds by `GSTREAMER_1_0_ROOT_MSVC_X86_64` or in the places it installs to; the build takes its `pkg-config`. Inside the folder:
+GStreamer comes from its own installer, `winget install gstreamerproject.gstreamer`, which the script finds by `GSTREAMER_1_0_ROOT_MSVC_X86_64` or in the places it installs to. Inside the folder:
 
 | Path | Holds |
 |---|---|
-| `<program>.exe` | the program, linked to load GStreamer's libraries at their first use |
+| `<program>.exe` | the program |
 | `VCRUNTIME140*.dll`, `MSVCP140.dll` | the runtime of Visual C++, which a fresh Windows lacks and Microsoft lets an application carry |
-| `gstreamer/bin/` | GStreamer's libraries, found through `use_bundled`, which points the system at them |
+| `gstreamer/bin/` | GStreamer's libraries, which `vybe-video` looks for there first |
 | `gstreamer/plugins/` | the plugins: those of macOS with `d3d11`, `wasapi2` and `libav` in place of `applemedia` and `osxaudio` |
 
 - Direct3D 11 decodes H.264, HEVC, VP9 and AV1 on the GPU; `libav` decodes AAC and ProRes, which Windows does not. Its ffmpeg is built under the LGPL in GStreamer's installer, and the script stops at one whose configuration says `--enable-gpl` or `--enable-nonfree`, and at `x264` and `x265`.

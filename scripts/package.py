@@ -64,9 +64,9 @@ def run(*command, **more):
     return done.stdout
 
 
-def imports(file, delayed=True):
+def imports(file):
     """The libraries a Windows program or library asks for, by name: its
-    import table and, unless told not to, its delayed one."""
+    import table and its delayed one."""
     data = Path(file).read_bytes()
     pe = struct.unpack_from("<I", data, 0x3C)[0]
     count, optional_size = struct.unpack_from("<2xH12xH", data, pe + 4)
@@ -83,7 +83,7 @@ def imports(file, delayed=True):
     names = []
     # The import directory, of entries of 20 bytes with the name at 12; the
     # delayed one, of 32 with the name at 4.
-    for directory, step, at_name in [(1, 20, 12), (13, 32, 4)][: 1 + delayed]:
+    for directory, step, at_name in [(1, 20, 12), (13, 32, 4)]:
         rva = struct.unpack_from("<I", data, directories + 8 * directory)[0]
         at = offset(rva) if rva else None
         while at is not None and any(data[at : at + step]):
@@ -129,18 +129,7 @@ def gstreamer_root():
     return next((Path(p) for p in places if p and (Path(p) / library).exists()), None)
 
 
-build = dict(os.environ)
-root = gstreamer_root() if gstreamer or sys.platform == "win32" else None
-if root:
-    # The build finds GStreamer through its pkg-config, which the installer
-    # carries, and on Windows the program finds its libraries on the path.
-    if sys.platform == "win32":
-        build["PATH"] = f"{root / 'bin'}{os.pathsep}{build.get('PATH', '')}"
-        build["PKG_CONFIG_PATH"] = str(root / "lib/pkgconfig")
-    else:
-        # This one alone: Homebrew's asks for the macOS it was built on.
-        build["PKG_CONFIG_LIBDIR"] = str(root / "lib/pkgconfig")
-        build.pop("PKG_CONFIG_PATH", None)
+root = gstreamer_root() if gstreamer else None
 if gstreamer and not root:
     how = ("winget install gstreamerproject.gstreamer" if sys.platform == "win32" else
            "the runtime and the development packages of https://gstreamer.freedesktop.org/download/")
@@ -149,37 +138,16 @@ if gstreamer and not root:
 target = Path(
     json.loads(run("cargo", "metadata", "--no-deps", "--format-version=1", cwd=folder))["target_directory"]
 )
-subprocess.run(["cargo", "build", "--release", *flags, "--target-dir", target], cwd=folder, check=True, env=build)
+subprocess.run(["cargo", "build", "--release", *flags, "--target-dir", target], cwd=folder, check=True)
 binary = name + (".exe" if sys.platform == "win32" else "")
 
 
-def libraries_apart():
-    """Whether the program's vybe-video points Windows at gstreamer/bin as it
-    starts, as its releases after 0.0.5 do. With an older one, or none, the
-    libraries go beside the program, where Windows finds them alone."""
-    found = json.loads(run("cargo", "metadata", "--format-version=1", *flags, cwd=folder, env=build))["packages"]
-    video = [Path(p["manifest_path"]).parent / "src/lib.rs" for p in found if p["name"] == "vybe-video"]
-    return any("gstreamer/bin" in source.read_text() for source in video if source.exists())
-
-
-apart = gstreamer and sys.platform == "win32" and libraries_apart()
-if gstreamer and sys.platform == "win32" and not apart:
-    print("GStreamer's libraries go beside the program: its vybe-video is from before gstreamer/bin")
-if apart:
-    # Windows loads what a program asks for before it starts, from beside it
-    # or the path. The program is linked again to load GStreamer's libraries
-    # at their first use instead, by which time `vybe_video::use_bundled` has
-    # pointed the system at gstreamer/bin: they leave the program's side.
-    later = [d for d in imports(target / "release" / binary, delayed=False) if (root / "bin" / d).exists()]
-    links = [w for d in later for w in ("-C", f"link-arg=/DELAYLOAD:{d}")] + ["-C", "link-arg=delayimp.lib"]
-    if later:
-        subprocess.run(["cargo", "rustc", "--release", "--bin", name, *flags, "--target-dir", target, "--", *links],
-                       cwd=folder, check=True, env=build)
-    if left :=[d for d in imports(target / "release" / binary, delayed=False) if (root / "bin" / d).exists()]:
-        sys.exit(f"{binary} still asks for {left} as it starts")
+if gstreamer and sys.platform == "win32":
+    if early := [d for d in imports(target / "release" / binary) if (root / "bin" / d).exists()]:
+        sys.exit(f"{binary} asks for {', '.join(early)} as it starts: update its vybe-video, which finds GStreamer by itself")
 
 # Everything is gathered here: cargo's own copy of the program stays as built.
-stage = target / "package" / name
+stage = target / "package/stage" / name
 shutil.rmtree(stage, ignore_errors=True)
 stage.mkdir(parents=True)
 program = stage / binary
@@ -306,11 +274,10 @@ def gstreamer_licences(copies):
 
 
 def bundle_gstreamer_windows():
-    """Copies GStreamer to the stage: the libraries in gstreamer/bin, or
-    beside the program when its vybe-video is older, the plugins in
-    gstreamer/plugins, and the runtime of Visual C++ beside the program.
+    """Copies GStreamer to the stage: the libraries in gstreamer/bin,
+    the plugins in gstreamer/plugins, and the runtime of Visual C++ beside the program.
     Returns the copies, by the file each came from."""
-    libraries, plugins = stage / ("gstreamer/bin" if apart else ""), stage / "gstreamer/plugins"
+    libraries, plugins = stage / "gstreamer/bin", stage / "gstreamer/plugins"
     plugins.mkdir(parents=True)
     libraries.mkdir(exist_ok=True)
     queue, copies = [program], {}
@@ -330,8 +297,8 @@ def bundle_gstreamer_windows():
                     continue  # the system's own
             if origin in copies:
                 continue
-            # The runtime is asked for as the program starts; GStreamer's
-            # libraries, at their first use.
+            # The runtime is asked for as the program starts, and found beside
+            # it; GStreamer's libraries, by vybe-video when a video opens.
             copies[origin] = (stage if RUNTIME.fullmatch(asked) else libraries) / origin.name
             queue.append(origin)
     for origin, copy in copies.items():

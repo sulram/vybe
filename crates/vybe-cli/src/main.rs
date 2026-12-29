@@ -166,23 +166,12 @@ fn main() -> ExitCode {
     }
 }
 
-/// The video decoder this build carries, if it carries one and it starts.
-#[cfg(feature = "video")]
-fn decoder() -> Option<vybe_video::GStreamer> {
-    vybe_video::GStreamer::new()
-        .map_err(|e| eprintln!("vybe: {e}"))
-        .ok()
-}
-
 /// Parses and checks a patch, printing every finding. `Err` when it won't run.
 fn load(path: &Path) -> Result<Patch, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let support = patch::Support {
-        video: cfg!(feature = "video"),
-    };
     let (patch, found) = match patch::parse(&text) {
         Ok(patch) => {
-            let found = patch::check_with(&patch, base_of(path), support);
+            let found = patch::check(&patch, base_of(path));
             (Some(patch), found)
         }
         Err(errors) => (None, errors),
@@ -210,12 +199,7 @@ fn base_of(path: &Path) -> &Path {
 /// The stage a patch previews on. `watch`: follow the file as it is edited —
 /// a window does, a render is one fixed take.
 fn stage(path: &Path, patch: Patch, watch: bool) -> Stage {
-    let player = Player::new(patch, base_of(path));
-    #[cfg(feature = "video")]
-    let player = match decoder() {
-        Some(decoder) => player.decoder(decoder),
-        None => player,
-    };
+    let player = Player::new(patch, base_of(path)).decoder(vybe_video::GStreamer);
     let player = match watch {
         true => player.watch(path),
         false => player,

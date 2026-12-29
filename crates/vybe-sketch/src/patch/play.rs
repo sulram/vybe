@@ -645,6 +645,11 @@ impl Player {
                         }
                         Err(e) => eprintln!("vybe: {e}"),
                     }
+                } else {
+                    let path = video.path.display();
+                    eprintln!(
+                        "vybe: {path}: this program decodes no video; `Player::decoder` takes what does, such as `GStreamer` of vybe-video"
+                    );
                 }
             }
             let Some(clip) = &mut video.clip else {
@@ -829,7 +834,7 @@ impl Player {
             None => Fit::Unit,
         };
         if source.kind == SourceKind::Video {
-            // Without a decoder a video draws nothing (`vybe check` says so).
+            // Without a decoder a video draws nothing, and has said so.
             return match self.videos.get(clip).filter(|_| self.decoder.is_some()) {
                 Some(video) => Recipe::Stream(Stream {
                     slot: video.slot.clone(),

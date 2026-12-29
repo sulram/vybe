@@ -12,5 +12,4 @@ categories = ["multimedia"]
 
 [dependencies]
 vybe-core.workspace = true
-gstreamer = "0.25"
-gstreamer-app = "0.25"
+libloading = "0.8" # GStreamer, found as the program runs

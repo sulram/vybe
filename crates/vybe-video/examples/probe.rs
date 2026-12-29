@@ -11,7 +11,7 @@ use vybe_video::GStreamer;
 
 fn main() -> Result<(), String> {
     let path = std::env::args().nth(1).ok_or("usage: probe <video file>")?;
-    let decoder = GStreamer::new()?;
+    let decoder = GStreamer;
 
     // Offline: the frame that belongs at each time, exactly.
     let mut clip = decoder.open(Path::new(&path), false, Pace::Offline)?;

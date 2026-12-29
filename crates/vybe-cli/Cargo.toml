@@ -16,14 +16,7 @@ path = "src/main.rs"
 
 [dependencies]
 vybe-sketch.workspace = true
-vybe-video = { workspace = true, optional = true }
+vybe-video.workspace = true
 clap = { version = "4", features = ["derive"] }
 serde_json = "1" # what cargo says it built
 wasm-bindgen-cli-support.workspace = true # joins a program to its page
-
-[features]
-# Video with sound, through GStreamer (a system library). Build without it —
-# `--no-default-features` — where GStreamer isn't installed: patches without
-# `video` run just the same, and `vybe check` says what a `video` needs.
-default = ["video"]
-video = ["dep:vybe-video"]
