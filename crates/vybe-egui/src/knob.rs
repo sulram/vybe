@@ -23,9 +23,11 @@ const TURN: f32 = 0.75 * std::f32::consts::TAU;
 
 /// A name, a dial and the number under it, in the middle of the width it has.
 ///
-/// A drag up or to the right turns it up, slower with Shift; the arrows do too.
-/// Away from its [`rest`](Knob::rest), an arrow at the end of the number puts it
-/// back, as two clicks on the dial do. The number is dragged or typed in.
+/// A drag up turns it up and a drag down, down; Shift makes it slower. To the side
+/// it does nothing: a thumb goes in an arc, and what it drifts would take away from
+/// what it turns. The arrow keys turn it too. Away from its [`rest`](Knob::rest), an
+/// arrow at the end of the number puts it back, as two clicks on the dial do. The
+/// number is dragged or typed in, as any other.
 ///
 /// ```
 /// # use vybe_egui::{egui, knob::Knob, row::cells};
@@ -101,10 +103,10 @@ impl<'a, N: Numeric> Knob<'a, N> {
             ui.data_mut(|data| data.insert_temp(id, before));
         }
         if dial.dragged() {
-            let moved = dial.drag_delta();
+            let up = -dial.drag_delta().y;
             let fine = ui.input(|input| if input.modifiers.shift { 0.1 } else { 1.0 });
             let turned = ui.data(|data| data.get_temp(id)).unwrap_or(before)
-                + f64::from(moved.x - moved.y) * fine * span / TRAVEL;
+                + f64::from(up) * fine * span / TRAVEL;
             let turned = turned.clamp(low, high);
             ui.data_mut(|data| data.insert_temp(id, turned));
             now = turned;
@@ -199,13 +201,12 @@ impl<'a, N: Numeric> Knob<'a, N> {
         }
         let (name, enabled) = (self.name, ui.is_enabled());
         dial.widget_info(|| WidgetInfo::slider(enabled, value, name));
-        let dial = dial.on_hover_cursor(CursorIcon::Grab);
+        let dial = dial.on_hover_cursor(CursorIcon::ResizeVertical);
         if dial.dragged() {
-            ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
+            ui.ctx().set_cursor_icon(CursorIcon::ResizeVertical);
             return dial | number;
         }
-        let back =
-            "Drag it up or to the right, with Shift for less at a time. Two clicks put it back.";
+        let back = "Drag it up or down, with Shift for less at a time. Two clicks put it back.";
         let more = match self.says {
             "" => back.to_owned(),
             says => format!("{says}\n{back}"),
@@ -327,13 +328,13 @@ mod tests {
     }
 
     #[test]
-    fn up_and_right_turn_it_up_and_two_clicks_put_it_back() {
+    fn up_turns_it_up_and_two_clicks_put_it_back() {
         let mut bench = Bench::new();
         bench.drag(at(0), vec2(0.0, -40.0));
         assert!((bench.tone - 0.75).abs() < 0.03, "{}", bench.tone);
-        bench.drag(at(0), vec2(-40.0, 0.0));
+        bench.drag(at(0), vec2(0.0, 40.0));
         assert!((bench.tone - 0.5).abs() < 0.05, "{}", bench.tone);
-        bench.drag(at(0), vec2(300.0, 0.0));
+        bench.drag(at(0), vec2(0.0, -300.0));
         assert_eq!(bench.tone, 1.0);
         bench.shift = true;
         bench.drag(at(0), vec2(0.0, 80.0));
@@ -343,6 +344,17 @@ mod tests {
             bench.button(at(0), pressed);
         }
         assert_eq!((bench.tone, bench.octave), (0.5, 0));
+    }
+
+    #[test]
+    fn to_the_side_it_stays() {
+        for side in [-40.0, 40.0] {
+            let mut bench = Bench::new();
+            bench.drag(at(0), vec2(side, 0.0));
+            assert_eq!(bench.tone, 0.5);
+            bench.drag(at(0), vec2(side, -40.0));
+            assert!((bench.tone - 0.75).abs() < 0.03, "{}", bench.tone);
+        }
     }
 
     #[test]
