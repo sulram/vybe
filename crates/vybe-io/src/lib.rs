@@ -9,6 +9,10 @@
 //! This crate knows sockets and files, and nothing of pictures. It plugs into the engine
 //! from outside, through `vybe_sketch::input::Binding`. `rosc` does the wire format and never leaks past this file.
 
+#![doc(
+    html_logo_url = "https://raw.githubusercontent.com/sulram/vybe/main/crates/vybe-cli/src/icon.png"
+)]
+
 pub mod keystone;
 
 use std::io;

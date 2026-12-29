@@ -1,4 +1,4 @@
-//! CLIP — moving pictures in a sketch: the core's seam, and the [`Slot`] a
+//! CLIP — moving pictures in a sketch: the core's seam, and the `Slot` a
 //! frame crosses in on its way to the GPU.
 
 use std::sync::{Arc, Mutex};

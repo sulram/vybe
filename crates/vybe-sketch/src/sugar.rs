@@ -184,7 +184,7 @@ impl Shape {
     }
 
     /// Draws the form as a line of this width (scene units) instead of a fill:
-    /// a closed form becomes its outline, kept inside its edge; a [`line`]
+    /// a closed form becomes its outline, kept inside its edge; a [`line()`]
     /// takes it as its thickness.
     pub fn stroke(mut self, width: f32) -> Self {
         if self.is_line {
@@ -246,7 +246,7 @@ impl Shape {
 /// frontmost, like a layers panel (the core draws back-to-front for you). Each
 /// item is a *world* — a bare [`Shape`] (lifted through the bridge) or a full
 /// [`Signal`], feedback and all. Takes anything iterable: an array, or a `map`
-/// over a range. For an explicit list of mixed *types*, use [`layers!`].
+/// over a range. For an explicit list of mixed *types*, use [`layers!`](crate::layers!).
 ///
 /// The engine picks the cheap path or the rich one by what's in the stack:
 /// - **All plain geometry** (no feedback, no particles) on the default `over`

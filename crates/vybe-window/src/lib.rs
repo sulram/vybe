@@ -20,6 +20,10 @@
 //! as winit and wgpu make them. Both are re-exported, so a program rides the
 //! same version of each.
 
+#![doc(
+    html_logo_url = "https://raw.githubusercontent.com/sulram/vybe/main/crates/vybe-cli/src/icon.png"
+)]
+
 mod address;
 #[cfg(target_arch = "wasm32")]
 mod browser;

@@ -16,6 +16,10 @@
 //! Each is a crate of its own too, for a program that wants that one alone.
 //! A crate of the set stands on `vybe-core`, never on this one.
 
+#![doc(
+    html_logo_url = "https://raw.githubusercontent.com/sulram/vybe/main/crates/vybe-cli/src/icon.png"
+)]
+
 pub use vybe_core::*;
 
 #[cfg(feature = "egui")]

@@ -19,6 +19,10 @@
 //!   shorter screen edge spanning `-0.5..+0.5` (TouchDesigner-style). Pixels
 //!   never reach a sketch.
 
+#![doc(
+    html_logo_url = "https://raw.githubusercontent.com/sulram/vybe/main/crates/vybe-cli/src/icon.png"
+)]
+
 pub mod clip;
 mod gpu;
 pub mod input;

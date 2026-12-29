@@ -17,6 +17,10 @@
 //! The crates around it — `vybe-sketch` first — reach wgpu and bytemuck
 //! through the re-exports below, so the whole set rides one version of each.
 
+#![doc(
+    html_logo_url = "https://raw.githubusercontent.com/sulram/vybe/main/crates/vybe-cli/src/icon.png"
+)]
+
 pub mod bind;
 pub mod clip;
 pub mod device;

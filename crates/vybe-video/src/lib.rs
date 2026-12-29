@@ -22,6 +22,10 @@
 //! OS: `gstreamer1.0-plugins-{base,good,bad} gstreamer1.0-libav` and the `-dev`
 //! packages to build).
 
+#![doc(
+    html_logo_url = "https://raw.githubusercontent.com/sulram/vybe/main/crates/vybe-cli/src/icon.png"
+)]
+
 mod recorder;
 
 pub use recorder::{Film, Recorder, Sound};

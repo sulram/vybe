@@ -22,6 +22,10 @@
 //!
 //! `vybe-gallery`, in the repository, opens every one of them in a window.
 
+#![doc(
+    html_logo_url = "https://raw.githubusercontent.com/sulram/vybe/main/crates/vybe-cli/src/icon.png"
+)]
+
 use std::collections::HashMap;
 
 use vybe_core::wgpu;
