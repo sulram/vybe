@@ -110,8 +110,7 @@ impl Widget for IconButton<'_> {
             }
             if on {
                 let ground = square.shrink((side * 0.14).round());
-                ui.painter()
-                    .rect_filled(ground, look.corner_radius, bare.ink);
+                bare.ground(ui, ground, look.corner_radius);
                 icon::paint(ui, square.center(), self.icon, size, bare.paper);
             } else {
                 let font = egui::FontId::proportional(size);

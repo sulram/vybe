@@ -85,8 +85,8 @@ What is not in this table is egui's own, and wears the theme with no setup: `ui.
 | A note over the window, with links for what to do next | `toast::show` | Toasts |
 | A thing moved and scaled on the picture itself | `gizmo::Placer`; other handles are made of the same dots, arrows and rings, `gizmo::Grips` | Gizmo |
 | A panel over the picture, moved and folded | `floating::Floating`, in place of `egui::Window`; `open` gives it a button that closes it | Windows |
-| A button straight over a picture whose colours are known | `IconButton::bare` | Windows |
-| A few buttons over a picture that may be anything | `floating::over` | Windows |
+| A button straight over a picture whose colours are known | `IconButton::bare` | Floating buttons |
+| A few buttons over a picture that may be anything | `floating::over` | Floating buttons |
 | A window to read and close | `floating::dialog` | Keys |
 | What a program is, who makes it and with what | `about::About` | |
 | A second window of the system | egui's `ctx.show_viewport_deferred`, inside `window::run` | Windows |

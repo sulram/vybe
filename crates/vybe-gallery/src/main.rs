@@ -31,8 +31,10 @@ use vybe_egui::widget::{
 use vybe_egui::{Panel, egui, icon, keys, theme};
 
 mod audio;
+mod groups;
 mod showcase;
 use audio::Audio;
+use groups::Groups;
 use showcase::Showcase;
 
 const SIZE: [f32; 2] = [1200.0, 760.0];
@@ -53,6 +55,7 @@ enum Page {
     Tree,
     Chips,
     Toasts,
+    Groups,
     Windows,
     Gizmo,
     Colours,
@@ -60,7 +63,7 @@ enum Page {
     Icons,
 }
 
-const PAGES: [(Page, &str); 19] = [
+const PAGES: [(Page, &str); 20] = [
     (Page::Showcase, "Showcase"),
     (Page::Controls, "Controls"),
     (Page::Keys, "Keys"),
@@ -75,6 +78,7 @@ const PAGES: [(Page, &str); 19] = [
     (Page::Tree, "Tree"),
     (Page::Chips, "Chips"),
     (Page::Toasts, "Toasts"),
+    (Page::Groups, "Floating buttons"),
     (Page::Windows, "Windows"),
     (Page::Gizmo, "Gizmo"),
     (Page::Colours, "Colours"),
@@ -89,14 +93,19 @@ impl Page {
         let name = address.split('?').next().unwrap_or_default();
         let named = PAGES
             .iter()
-            .find(|(_, page)| page.eq_ignore_ascii_case(name));
+            .find(|(_, page)| word(page).eq_ignore_ascii_case(name));
         named.map_or(PAGES[0].0, |(page, _)| *page)
     }
 
     fn address(self) -> String {
         let named = PAGES.iter().find(|(page, _)| *page == self);
-        named.map_or_else(String::new, |(_, name)| name.to_lowercase())
+        named.map_or_else(String::new, |(_, name)| word(name))
     }
+}
+
+/// The name of a page as its address has it.
+fn word(name: &str) -> String {
+    name.to_lowercase().replace(' ', "-")
 }
 
 struct Gallery {
@@ -105,6 +114,7 @@ struct Gallery {
     at: Option<String>,
     showcase: Showcase,
     audio: Audio,
+    groups: Groups,
     /// Of its own page, with the parts in sight, and of the showcase.
     meter: Meter,
     river: Meter,
@@ -204,6 +214,7 @@ impl Gallery {
             at: None,
             showcase: Showcase::new(),
             audio: Audio::new(),
+            groups: Groups::new(),
             meter,
             river,
             enabled: true,
@@ -338,7 +349,7 @@ impl Gallery {
                             title(
                                 ui,
                                 "Audio",
-                                "The face of an instrument. A knob turns up as it is dragged up or to the right.",
+                                "The face of an instrument. A knob turns up as it is dragged up.",
                             );
                             self.audio.show(ui);
                         }
@@ -351,6 +362,14 @@ impl Gallery {
                         Page::Tree => self.tree(ui),
                         Page::Chips => self.chips(ui),
                         Page::Toasts => self.toasts(ui),
+                        Page::Groups => {
+                            title(
+                                ui,
+                                "Floating buttons",
+                                "Buttons that stand over a picture, alone or a few together. Drag the shape under them. A lit one is on.",
+                            );
+                            self.groups.show(ui);
+                        }
                         Page::Windows => self.windows(ui),
                         Page::Gizmo => self.gizmo(ui),
                         Page::Colours => colours(ui),
@@ -665,63 +684,6 @@ impl Gallery {
                     ctx.send_viewport_cmd_to(id, egui::ViewportCommand::Focus);
                 }
                 second.open = true;
-            }
-        });
-        ui.add_space(12.0);
-        ui.strong("Over a picture");
-        ui.weak("`floating::over`: the same buttons read the same over anything.");
-        ui.horizontal(|ui| {
-            // Both rooms first: what is put in one moves where the next would go.
-            let rooms = [
-                ("over black", egui::Color32::BLACK),
-                ("over white", egui::Color32::WHITE),
-            ]
-            .map(|(name, paper)| {
-                let size = egui::vec2(140.0, 64.0);
-                let (room, _) = ui.allocate_exact_size(size, egui::Sense::hover());
-                (name, paper, room)
-            });
-            for (name, paper, room) in rooms {
-                ui.painter().rect_filled(room, 4.0, paper);
-                let place = egui::Rect::from_center_size(room.center(), egui::vec2(66.0, 32.0));
-                floating::over(ui, name, place, |ui| {
-                    let row = egui::UiBuilder::new().max_rect(place.shrink(5.0));
-                    let row = row.layout(egui::Layout::left_to_right(egui::Align::Center));
-                    ui.scope_builder(row, |ui| {
-                        let _ = ui.add(IconButton::new(icon::LOCK).says("Lock"));
-                        let _ = ui.add(IconButton::new(icon::MAXIMIZE).says("Hide the controls"));
-                    });
-                });
-            }
-        });
-        ui.weak("`IconButton::bare`: no ground, in the colours of the picture, on its paper and over what is drawn.");
-        ui.horizontal(|ui| {
-            let orange = egui::Color32::from_rgb(218, 78, 48);
-            let pairs = [
-                (egui::Color32::BLACK, egui::Color32::WHITE),
-                (egui::Color32::WHITE, egui::Color32::BLACK),
-                (orange, egui::Color32::WHITE),
-            ];
-            for (paper, ink) in pairs {
-                let (room, _) =
-                    ui.allocate_exact_size(egui::vec2(140.0, 64.0), egui::Sense::hover());
-                let painter = ui.painter_at(room);
-                painter.rect_filled(room, 4.0, paper);
-                painter.circle_filled(room.center() + egui::vec2(34.0, 30.0), 44.0, ink);
-                let bare = icon::Bare {
-                    ink,
-                    paper,
-                    under: None,
-                };
-                for (i, sign) in [icon::LOCK, icon::CROSSHAIR, icon::MAXIMIZE]
-                    .iter()
-                    .enumerate()
-                {
-                    let at = room.center() + egui::vec2(44.0 * (i as f32 - 1.0), 0.0);
-                    let place = egui::Rect::from_center_size(at, egui::Vec2::splat(44.0));
-                    let button = IconButton::new(sign).side(44.0).bare(bare).says("A sign");
-                    ui.put(place, button);
-                }
             }
         });
         ui.add_space(12.0);

@@ -88,6 +88,8 @@ icons! {
 pub struct Bare {
     pub ink: egui::Color32,
     pub paper: egui::Color32,
+    /// How wide the line of paper is, in points: 0 for none, over a flat ground.
+    pub line: f32,
     /// Where the lines of paper go, when something is drawn between the picture and the
     /// signs, such as a veil: a shape [kept](Self::under) before it. The veil falls on
     /// the paper and on the lines alike.
@@ -95,6 +97,18 @@ pub struct Bare {
 }
 
 impl Bare {
+    /// The line that cuts a sign out of what is drawn under it.
+    pub const LINE: f32 = 1.0;
+
+    pub fn new(ink: egui::Color32, paper: egui::Color32) -> Self {
+        Self {
+            ink,
+            paper,
+            line: Self::LINE,
+            under: None,
+        }
+    }
+
     /// Keeps the place of the lines here, for signs of this layer painted later in the
     /// frame.
     pub fn under(mut self, ui: &egui::Ui) -> Self {
@@ -111,32 +125,47 @@ impl Bare {
         sign: &str,
         whole: bool,
     ) {
-        /// How wide the line of paper is, in points.
-        const LINE: f32 = 2.0;
         let quiet = if whole { 1.0 } else { 0.75 };
         let ink = self.paper.lerp_to_gamma(self.ink, quiet);
         let galley = ui
             .painter()
             .layout_no_wrap(sign.to_owned(), font, egui::Color32::PLACEHOLDER);
         let corner = at - galley.mesh_bounds.center().to_vec2();
-        let lines = (0..16).map(|step| {
-            let turn = egui::Vec2::angled(step as f32 / 16.0 * std::f32::consts::TAU);
-            let at = corner + turn * LINE;
+        let copies = if self.line > 0.0 { 16 } else { 0 };
+        let lines = (0..copies).map(|step| {
+            let turn = egui::Vec2::angled(step as f32 / copies as f32 * std::f32::consts::TAU);
+            let at = corner + turn * self.line;
             egui::epaint::TextShape::new(at, galley.clone(), self.paper).into()
         });
-        if let Some(under) = self.under {
-            ui.ctx().graphics_mut(|graphics| {
-                let layer = graphics.entry(ui.layer_id());
-                layer.mutate_shape(under, |kept| {
-                    if let egui::Shape::Vec(kept) = &mut kept.shape {
-                        kept.extend(lines);
-                    }
-                });
-            });
-        } else {
-            ui.painter().extend(lines);
-        }
+        self.cut(ui, lines);
         ui.painter().galley(corner, galley, ink);
+    }
+
+    /// Paints the square of a sign that is on, whose sign is then in the paper.
+    pub fn ground(&self, ui: &egui::Ui, square: egui::Rect, round: egui::CornerRadius) {
+        if self.line > 0.0 {
+            let around = egui::StrokeKind::Outside;
+            let line = egui::Stroke::new(self.line, self.paper);
+            let line = egui::epaint::RectShape::stroke(square, round, line, around);
+            self.cut(ui, [line.into()]);
+        }
+        ui.painter().rect_filled(square, round, self.ink);
+    }
+
+    /// Paints what cuts a sign out of the picture, in the place kept for it.
+    fn cut(&self, ui: &egui::Ui, lines: impl IntoIterator<Item = egui::Shape>) {
+        let Some(under) = self.under else {
+            ui.painter().extend(lines);
+            return;
+        };
+        ui.ctx().graphics_mut(|graphics| {
+            let layer = graphics.entry(ui.layer_id());
+            layer.mutate_shape(under, |kept| {
+                if let egui::Shape::Vec(kept) = &mut kept.shape {
+                    kept.extend(lines);
+                }
+            });
+        });
     }
 }
 
