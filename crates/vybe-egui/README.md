@@ -85,7 +85,8 @@ What is not in this table is egui's own, and wears the theme with no setup: `ui.
 | A note over the window, with links for what to do next | `toast::show` | Toasts |
 | A thing moved and scaled on the picture itself | `gizmo::Placer`; other handles are made of the same dots, arrows and rings, `gizmo::Grips` | Gizmo |
 | A panel over the picture, moved and folded | `floating::Floating`, in place of `egui::Window`; `open` gives it a button that closes it | Windows |
-| A few buttons that stay over the picture | `floating::over` | Windows |
+| A button straight over a picture whose colours are known | `IconButton::bare` | Windows |
+| A few buttons over a picture that may be anything | `floating::over` | Windows |
 | A window to read and close | `floating::dialog` | Keys |
 | What a program is, who makes it and with what | `about::About` | |
 | A second window of the system | egui's `ctx.show_viewport_deferred`, inside `window::run` | Windows |
@@ -101,7 +102,7 @@ An icon of Lucide that `icon` does not name yet: a click on it in the gallery co
 - **Panels side by side start on one line**: each opens with a `widget::head`, `theme::HEAD` tall, and centres in it whatever it has. What is read stands `theme::SIDE` from the side, and rows with a box of their own at half of it. A program chooses if it has a sidebar, a mark or a bar.
 - **A field has the background of its panel**, and is dark only while it is typed in or open.
 - **An icon button is a square** as tall as the fields and lists beside it.
-- **What stands over the picture is opaque, and quiet by its signs.** Seen through, a ground takes the light of the picture, and its signs read well over black and are lost over white. `floating::over` gives the ground, and signs that light up under the pointer.
+- **What stands over the picture is opaque, or has no ground at all.** Seen through, a ground takes the light of the picture, and its signs read well over black and are lost over white. `floating::over` gives an opaque one, for words and for a photograph. `IconButton::bare` has none: the sign is in the ink of the picture, and a line of its paper cuts it out of what is drawn.
 - **Every hint has one form**, the one `Hint` gives. A shortcut is written there, not in the label.
 - **The keys of a program are in one sheet**, by what a person wants to do: the name says the thing ("Orbit"), the caps say how, and the foot says the rest. A row of keys at the bottom of a panel is a sheet waiting to be made. Each key in it is also in the `Hint` of its control, if it has one.
 - **A panel fits its width.** `row` puts the label beside the fields, or over them under `row::BESIDE` points.

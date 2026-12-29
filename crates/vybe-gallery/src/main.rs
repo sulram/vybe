@@ -671,12 +671,17 @@ impl Gallery {
         ui.strong("Over a picture");
         ui.weak("`floating::over`: the same buttons read the same over anything.");
         ui.horizontal(|ui| {
-            for (name, paper) in [
+            // Both rooms first: what is put in one moves where the next would go.
+            let rooms = [
                 ("over black", egui::Color32::BLACK),
                 ("over white", egui::Color32::WHITE),
-            ] {
-                let (room, _) =
-                    ui.allocate_exact_size(egui::vec2(140.0, 64.0), egui::Sense::hover());
+            ]
+            .map(|(name, paper)| {
+                let size = egui::vec2(140.0, 64.0);
+                let (room, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+                (name, paper, room)
+            });
+            for (name, paper, room) in rooms {
                 ui.painter().rect_filled(room, 4.0, paper);
                 let place = egui::Rect::from_center_size(room.center(), egui::vec2(66.0, 32.0));
                 floating::over(ui, name, place, |ui| {
@@ -687,6 +692,36 @@ impl Gallery {
                         let _ = ui.add(IconButton::new(icon::MAXIMIZE).says("Hide the controls"));
                     });
                 });
+            }
+        });
+        ui.weak("`IconButton::bare`: no ground, in the colours of the picture, on its paper and over what is drawn.");
+        ui.horizontal(|ui| {
+            let orange = egui::Color32::from_rgb(218, 78, 48);
+            let pairs = [
+                (egui::Color32::BLACK, egui::Color32::WHITE),
+                (egui::Color32::WHITE, egui::Color32::BLACK),
+                (orange, egui::Color32::WHITE),
+            ];
+            for (paper, ink) in pairs {
+                let (room, _) =
+                    ui.allocate_exact_size(egui::vec2(140.0, 64.0), egui::Sense::hover());
+                let painter = ui.painter_at(room);
+                painter.rect_filled(room, 4.0, paper);
+                painter.circle_filled(room.center() + egui::vec2(34.0, 30.0), 44.0, ink);
+                let bare = icon::Bare {
+                    ink,
+                    paper,
+                    under: None,
+                };
+                for (i, sign) in [icon::LOCK, icon::CROSSHAIR, icon::MAXIMIZE]
+                    .iter()
+                    .enumerate()
+                {
+                    let at = room.center() + egui::vec2(44.0 * (i as f32 - 1.0), 0.0);
+                    let place = egui::Rect::from_center_size(at, egui::Vec2::splat(44.0));
+                    let button = IconButton::new(sign).side(44.0).bare(bare).says("A sign");
+                    ui.put(place, button);
+                }
             }
         });
         ui.add_space(12.0);
