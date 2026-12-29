@@ -1,8 +1,7 @@
 //! First tests — the pure, GPU-free half of the engine: that describing a
 //! chain is total (never panics), and that the sugar flattens to the [`Recipe`]
 //! the core runs. No window, no device — only chain → recipe. The GPU itself is
-//! exercised by the example gallery (a broken pipeline fails those at compile
-//! time); here we pin the sugar↔recipe seam that has no visual to guard it.
+//! exercised by the examples (a broken pipeline fails those as they open); here we pin the sugar↔recipe seam that has no visual to guard it.
 
 use crate::recipe::{CloudPaint, Recipe};
 use crate::sugar::{

@@ -129,7 +129,8 @@ impl Capture {
 
     /// Gives `then` what [`read`](Self::read) returns, once the submitted copy is
     /// there, and waits for nothing: the way in a browser. It comes with the work
-    /// the program goes on to submit, so draw on until it does.
+    /// the program goes on to submit, so draw on until it does. One frame at a time:
+    /// the next [`copy`](Self::copy) comes after `then`, or on another `Capture`.
     pub fn read_then(
         &self,
         then: impl FnOnce(Result<Vec<u8>, wgpu::BufferAsyncError>) + wgpu::WasmNotSend + 'static,
