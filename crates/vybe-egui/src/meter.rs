@@ -187,9 +187,10 @@ impl Meter {
 
         // As high as the fastest: a picture that was late is a dent.
         let foot = inside.top() + NUMBER + GRAPH;
-        let least = self.gaps.iter().copied().fold(1.0 / 60.0, f64::min);
+        // The clock of a browser is coarse, and may give two pictures the same time.
+        let least = (self.gaps.iter().copied().fold(1.0 / 60.0, f64::min)).max(0.001);
         let points = self.gaps.iter().rev().enumerate().map(|(i, gap)| {
-            let tall = (GRAPH - HEAD_ROOM) * (least / gap) as f32;
+            let tall = (GRAPH - HEAD_ROOM) * (least / gap.max(least)) as f32;
             pos2(inside.right() - i as f32, foot - tall)
         });
         let points: Vec<Pos2> = points.collect();

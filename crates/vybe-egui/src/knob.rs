@@ -105,7 +105,8 @@ impl<'a, N: Numeric> Knob<'a, N> {
             // What the hand turned, before it is rounded to what is shown.
             ui.data_mut(|data| data.insert_temp(id, before));
         }
-        if dial.dragged() {
+        // A range of one value has nowhere to turn to.
+        if dial.dragged() && span > 0.0 {
             let up = -dial.drag_delta().y;
             let fine = ui.input(|input| if input.modifiers.shift { 0.1 } else { 1.0 });
             let steps = span * 10.0_f64.powi(self.decimals as i32);
@@ -144,7 +145,10 @@ impl<'a, N: Numeric> Knob<'a, N> {
         }
 
         let near = dial.hovered() || dial.dragged() || dial.has_focus();
-        let share = |value: f64| ((value - low) / span).clamp(0.0, 1.0) as f32;
+        let share = |value: f64| match span > 0.0 {
+            true => ((value - low) / span).clamp(0.0, 1.0) as f32,
+            false => 0.0,
+        };
         // A range on both sides of nothing is filled from there.
         let from = share(0.0_f64.clamp(low, high));
         let middle = pos2(top.center().x, top.top() + NAME + DIAL / 2.0);
@@ -258,6 +262,44 @@ fn dial(place: egui::Rect) -> Pos2 {
 mod tests {
     use super::*;
     use egui::{Event, Modifiers, PointerButton, RawInput};
+
+    #[test]
+    fn a_range_of_one_value_is_drawn_and_keeps_it() {
+        let ctx = egui::Context::default();
+        theme::apply(&ctx);
+        let mut value = 2.0_f32;
+        let at = pos2(40.0, 40.0);
+        let press = Event::PointerButton {
+            pos: at,
+            button: PointerButton::Primary,
+            pressed: true,
+            modifiers: Modifiers::NONE,
+        };
+        let mut dragged = false;
+        for events in [
+            vec![Event::PointerMoved(at)],
+            vec![press],
+            vec![Event::PointerMoved(at - vec2(0.0, 20.0))],
+            vec![Event::PointerMoved(at - vec2(0.0, 30.0))],
+        ] {
+            let input = RawInput {
+                events,
+                ..Default::default()
+            };
+            let shown = ctx.run_ui(input, |ui| {
+                ui.set_max_width(80.0);
+                dragged |= Knob::new("Still", &mut value, 2.0..=2.0).show(ui).dragged();
+            });
+            // An empty text has no place of its own.
+            let lost = |shown: &egui::epaint::ClippedShape| {
+                !matches!(shown.shape, Shape::Text(_))
+                    && shown.shape.visual_bounding_rect().any_nan()
+            };
+            assert!(!shown.shapes.iter().any(lost), "a part is drawn nowhere");
+        }
+        assert!(dragged, "the hand is on the dial");
+        assert_eq!(value, 2.0);
+    }
 
     struct Bench {
         ctx: egui::Context,

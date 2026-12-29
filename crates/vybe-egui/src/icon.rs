@@ -95,7 +95,8 @@ pub struct Bare {
 }
 
 impl Bare {
-    /// How far the shadow goes, in points: a wider one thickens the sign; and in how many steps it fades.
+    /// How far the shadow goes, in points, and in how many steps it fades. A wider one
+    /// thickens the sign.
     const SOFT: f32 = 1.0;
     const STEPS: u8 = 3;
 
