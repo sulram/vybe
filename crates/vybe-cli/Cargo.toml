@@ -3,10 +3,12 @@ name = "vybe-cli"
 version = "0.0.6"
 edition = "2024"
 rust-version = "1.92"
-description = "The `vybe` command: preview, render, check a .vy patch — the verification loop an author (human or model) closes alone."
+description = "The `vybe` command: runs a creative-coding program in a window or a browser, and checks, draws and plays a .vy patch."
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/sulram/vybe"
-publish = false
+authors = ["Marlus Araujo"]
+keywords = ["creative-coding", "wasm", "wgpu"]
+categories = ["command-line-utilities", "graphics", "wasm"]
 
 [[bin]]
 name = "vybe"
