@@ -19,6 +19,7 @@ pub struct IconButton<'a> {
     edge: bool,
     side: Option<f32>,
     colour: Option<Color32>,
+    bare: Option<icon::Bare>,
     says: &'a str,
 }
 
@@ -30,6 +31,7 @@ impl<'a> IconButton<'a> {
             edge: false,
             side: None,
             colour: None,
+            bare: None,
             says: "",
         }
     }
@@ -66,6 +68,12 @@ impl<'a> IconButton<'a> {
         self
     }
 
+    /// Straight over a picture, with no ground: lit, it is a square of the ink.
+    pub fn bare(mut self, bare: icon::Bare) -> Self {
+        self.bare = Some(bare);
+        self
+    }
+
     /// What it is called, for who does not see the icon.
     pub fn says(mut self, says: &'a str) -> Self {
         self.says = says;
@@ -80,7 +88,7 @@ impl Widget for IconButton<'_> {
         let on = self.on.unwrap_or(false);
         let look = ui.style().interact_selectable(&response, on);
         let rest = !response.hovered() && !response.has_focus();
-        if !rest || on || self.edge {
+        if self.bare.is_none() && (!rest || on || self.edge) {
             ui.painter().rect(
                 square,
                 look.corner_radius,
@@ -95,7 +103,23 @@ impl Widget for IconButton<'_> {
         };
         // The proportion of the drawing to its square, at every size.
         let size = (side * 0.58).round();
-        icon::paint(ui, square.center(), self.icon, size, colour);
+        if let Some(bare) = self.bare {
+            // With no ground, the pointer says it is a button.
+            if response.hovered() {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+            }
+            if on {
+                let ground = square.shrink((side * 0.14).round());
+                ui.painter()
+                    .rect_filled(ground, look.corner_radius, bare.ink);
+                icon::paint(ui, square.center(), self.icon, size, bare.paper);
+            } else {
+                let font = egui::FontId::proportional(size);
+                bare.paint(ui, square.center(), font, self.icon, !rest);
+            }
+        } else {
+            icon::paint(ui, square.center(), self.icon, size, colour);
+        }
         response.widget_info(|| match self.on {
             Some(on) => WidgetInfo::selected(WidgetType::Button, ui.is_enabled(), on, self.says),
             None => WidgetInfo::labeled(WidgetType::Button, ui.is_enabled(), self.says),

@@ -81,6 +81,65 @@ icons! {
     WIND = "\u{e1b0}";
 }
 
+/// Signs with no ground of their own, over a picture: in its ink, with a line of its
+/// paper around them. On the paper the line is not seen, and over what is drawn it cuts
+/// the sign out.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Bare {
+    pub ink: egui::Color32,
+    pub paper: egui::Color32,
+    /// Where the lines of paper go, when something is drawn between the picture and the
+    /// signs, such as a veil: a shape [kept](Self::under) before it. The veil falls on
+    /// the paper and on the lines alike.
+    pub under: Option<egui::layers::ShapeIdx>,
+}
+
+impl Bare {
+    /// Keeps the place of the lines here, for signs of this layer painted later in the
+    /// frame.
+    pub fn under(mut self, ui: &egui::Ui) -> Self {
+        self.under = Some(ui.painter().add(egui::Shape::Vec(Vec::new())));
+        self
+    }
+
+    /// Paints an icon or a few words centred at `at`, quiet or whole.
+    pub fn paint(
+        &self,
+        ui: &egui::Ui,
+        at: egui::Pos2,
+        font: egui::FontId,
+        sign: &str,
+        whole: bool,
+    ) {
+        /// How wide the line of paper is, in points.
+        const LINE: f32 = 2.0;
+        let quiet = if whole { 1.0 } else { 0.75 };
+        let ink = self.paper.lerp_to_gamma(self.ink, quiet);
+        let galley = ui
+            .painter()
+            .layout_no_wrap(sign.to_owned(), font, egui::Color32::PLACEHOLDER);
+        let corner = at - galley.mesh_bounds.center().to_vec2();
+        let lines = (0..16).map(|step| {
+            let turn = egui::Vec2::angled(step as f32 / 16.0 * std::f32::consts::TAU);
+            let at = corner + turn * LINE;
+            egui::epaint::TextShape::new(at, galley.clone(), self.paper).into()
+        });
+        if let Some(under) = self.under {
+            ui.ctx().graphics_mut(|graphics| {
+                let layer = graphics.entry(ui.layer_id());
+                layer.mutate_shape(under, |kept| {
+                    if let egui::Shape::Vec(kept) = &mut kept.shape {
+                        kept.extend(lines);
+                    }
+                });
+            });
+        } else {
+            ui.painter().extend(lines);
+        }
+        ui.painter().galley(corner, galley, ink);
+    }
+}
+
 /// Paints an icon with its drawing centred at `at`: a character's own box has
 /// the room of a line of text around it, more on one side than on the other.
 pub fn paint(ui: &egui::Ui, at: egui::Pos2, icon: &str, size: f32, colour: egui::Color32) {
