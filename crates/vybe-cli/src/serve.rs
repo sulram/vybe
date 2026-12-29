@@ -1,21 +1,22 @@
 //! A folder served to the browser of this machine, while something is made in it.
 
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{Ipv4Addr, TcpListener, TcpStream, UdpSocket};
 use std::path::{Component, Path, PathBuf};
+use std::time::Duration;
 
 use clap::Args;
 
 #[derive(Args)]
 pub struct Serve {
     /// Let the network open it too, such as a phone
-    #[arg(long)]
+    #[arg(long, requires = "web")]
     lan: bool,
     /// Where to serve it (default: any free port)
-    #[arg(long, default_value_t = 0, value_name = "PORT")]
+    #[arg(long, default_value_t = 0, requires = "web", value_name = "PORT")]
     port: u16,
     /// Serve it, and open no browser
-    #[arg(long)]
+    #[arg(long, requires = "web")]
     quiet: bool,
 }
 
@@ -51,7 +52,9 @@ impl Serve {
 }
 
 fn answer(mut stream: TcpStream, folder: &Path) -> std::io::Result<()> {
-    let mut lines = BufReader::new(stream.try_clone()?).lines();
+    // A browser opens a line and may never speak on it, and no question is this long.
+    stream.set_read_timeout(Some(Duration::from_secs(30)))?;
+    let mut lines = BufReader::new(stream.try_clone()?.take(1 << 16)).lines();
     let first = lines.next().transpose()?.unwrap_or_default();
     // The rest of what it asks is read, or the answer would cut it short.
     for line in lines {
@@ -82,9 +85,21 @@ fn answer(mut stream: TcpStream, folder: &Path) -> std::io::Result<()> {
 /// The file a path of the browser names, never one outside the folder.
 fn within(folder: &Path, path: &str) -> Option<PathBuf> {
     let path = path.split(['?', '#']).next()?.trim_start_matches('/');
-    let path = Path::new(if path.is_empty() { "index.html" } else { path });
+    let path = plain_name(if path.is_empty() { "index.html" } else { path })?;
+    let path = Path::new(&path);
     let plain = |part| matches!(part, Component::Normal(_));
     path.components().all(plain).then(|| folder.join(path))
+}
+
+/// A name as the disk has it: a browser writes a space as `%20`.
+fn plain_name(path: &str) -> Option<String> {
+    let mut parts = path.split('%');
+    let mut plain = parts.next()?.as_bytes().to_vec();
+    for part in parts {
+        plain.push(u8::from_str_radix(part.get(..2)?, 16).ok()?);
+        plain.extend(part[2..].bytes());
+    }
+    String::from_utf8(plain).ok()
 }
 
 fn kind(file: &Path) -> &'static str {
@@ -134,5 +149,16 @@ mod tests {
         assert_eq!(within(folder, "/a/b.js?x=1"), Some(folder.join("a/b.js")));
         assert_eq!(within(folder, "/../secret"), None);
         assert_eq!(within(folder, "/a/../../secret"), None);
+        assert_eq!(within(folder, "/%2e%2e/secret"), None);
+        assert_eq!(within(folder, "/..%2Fsecret"), None);
+        assert_eq!(within(folder, "/%2Fsecret"), None);
+    }
+
+    #[test]
+    fn a_name_is_read_as_the_disk_has_it() {
+        let folder = Path::new("site");
+        let named = Some(folder.join("mão 1.png"));
+        assert_eq!(within(folder, "/m%C3%A3o%201.png"), named);
+        assert_eq!(within(folder, "/half%2"), None);
     }
 }

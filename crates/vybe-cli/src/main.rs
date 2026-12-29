@@ -45,6 +45,9 @@ enum Command {
     /// its `out` line belong to a player.
     Run {
         /// A `.vy` patch, in place of the program
+        #[arg(conflicts_with_all = [
+            "package", "example", "bin", "features", "no_default_features", "release", "args",
+        ])]
         patch: Option<PathBuf>,
         /// In a browser, in place of a window
         #[arg(long)]
@@ -54,13 +57,13 @@ enum Command {
         #[command(flatten)]
         serve: Serve,
         /// Map a key onto an input while held: `--key space=/hands`
-        #[arg(long = "key", value_name = "KEY=/ADDRESS")]
+        #[arg(long = "key", requires = "patch", value_name = "KEY=/ADDRESS")]
         keys: Vec<String>,
         /// Open on the whole screen, borderless (Escape leaves it)
-        #[arg(long)]
+        #[arg(long, requires = "patch")]
         fullscreen: bool,
         /// What the program is given
-        #[arg(last = true)]
+        #[arg(last = true, conflicts_with = "web")]
         args: Vec<String>,
     },
     /// Make the page of a Rust program, in a folder for any server
@@ -299,6 +302,25 @@ fn cues(text: &str) -> Result<Vec<(f32, String, Value)>, String> {
 
 #[cfg(test)]
 mod tests {
+    use clap::Parser;
+
+    /// What a way of running does not hear is refused, never let by.
+    #[test]
+    fn a_flag_is_heard_or_refused() {
+        let heard = |line: &str| super::Cli::try_parse_from(line.split(' ')).is_ok();
+        assert!(heard("vybe run"));
+        assert!(heard("vybe run -p one --release -- --its own"));
+        assert!(heard("vybe run --web --lan --port 8000 --quiet"));
+        assert!(heard("vybe run face.vy --key space=/hands --fullscreen"));
+        assert!(heard("vybe build --web -p one --release"));
+        assert!(!heard("vybe run --lan"));
+        assert!(!heard("vybe run --port 8000"));
+        assert!(!heard("vybe run --fullscreen"));
+        assert!(!heard("vybe run --key space=/hands"));
+        assert!(!heard("vybe run face.vy --release"));
+        assert!(!heard("vybe run --web -- --its own"));
+    }
+
     /// The checked-in grammar is generated, never edited: a new word in the
     /// vocabulary must reach the editors in the same change.
     #[test]
