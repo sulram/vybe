@@ -1,6 +1,6 @@
 [package]
 name = "vybe-video"
-version = "0.0.6"
+version = "0.0.7"
 edition = "2024"
 rust-version = "1.92"
 description = "vybe's video decoder: GStreamer behind the core's Clip seam — picture to a texture, sound to the speakers, the two kept in sync by GStreamer itself."

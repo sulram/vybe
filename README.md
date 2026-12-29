@@ -42,7 +42,7 @@ patch in a text file.
 
 ```toml
 [dependencies]
-vybe = { version = "0.0.6", features = ["sketch"] }
+vybe = { version = "0.0.7", features = ["sketch"] }
 ```
 
 ```rust

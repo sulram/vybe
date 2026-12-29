@@ -2884,7 +2884,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "vybe"
-version = "0.0.6"
+version = "0.0.7"
 dependencies = [
  "vybe-core",
  "vybe-egui",
@@ -2896,7 +2896,7 @@ dependencies = [
 
 [[package]]
 name = "vybe-cli"
-version = "0.0.6"
+version = "0.0.7"
 dependencies = [
  "clap",
  "serde_json",
@@ -2907,7 +2907,7 @@ dependencies = [
 
 [[package]]
 name = "vybe-core"
-version = "0.0.6"
+version = "0.0.7"
 dependencies = [
  "bytemuck",
  "naga",
@@ -2918,7 +2918,7 @@ dependencies = [
 
 [[package]]
 name = "vybe-egui"
-version = "0.0.6"
+version = "0.0.7"
 dependencies = [
  "bytemuck",
  "egui",
@@ -2932,7 +2932,7 @@ dependencies = [
 
 [[package]]
 name = "vybe-gallery"
-version = "0.0.6"
+version = "0.0.7"
 dependencies = [
  "png",
  "pollster",
@@ -2944,14 +2944,14 @@ dependencies = [
 
 [[package]]
 name = "vybe-io"
-version = "0.0.6"
+version = "0.0.7"
 dependencies = [
  "rosc",
 ]
 
 [[package]]
 name = "vybe-sketch"
-version = "0.0.6"
+version = "0.0.7"
 dependencies = [
  "bytemuck",
  "png",
@@ -2965,7 +2965,7 @@ dependencies = [
 
 [[package]]
 name = "vybe-video"
-version = "0.0.6"
+version = "0.0.7"
 dependencies = [
  "libloading",
  "vybe-core",
@@ -2973,7 +2973,7 @@ dependencies = [
 
 [[package]]
 name = "vybe-window"
-version = "0.0.6"
+version = "0.0.7"
 dependencies = [
  "js-sys",
  "muda",
