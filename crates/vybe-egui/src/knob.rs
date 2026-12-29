@@ -18,6 +18,9 @@ const NAME: f32 = 16.0;
 const DIAL: f32 = 42.0;
 /// Points of a drag from one end of the range to the other.
 const TRAVEL: f64 = 160.0;
+/// The most points of a drag from a value to the next. With few of them, as octaves,
+/// the whole travel would leave the hand moving with nothing to see.
+const STEP: f64 = 16.0;
 /// From one end to the other it turns three quarters, open at the bottom.
 const TURN: f32 = 0.75 * std::f32::consts::TAU;
 
@@ -105,8 +108,10 @@ impl<'a, N: Numeric> Knob<'a, N> {
         if dial.dragged() {
             let up = -dial.drag_delta().y;
             let fine = ui.input(|input| if input.modifiers.shift { 0.1 } else { 1.0 });
+            let steps = span * 10.0_f64.powi(self.decimals as i32);
+            let travel = TRAVEL.min(steps * STEP);
             let turned = ui.data(|data| data.get_temp(id)).unwrap_or(before)
-                + f64::from(up) * fine * span / TRAVEL;
+                + f64::from(up) * fine * span / travel;
             let turned = turned.clamp(low, high);
             ui.data_mut(|data| data.insert_temp(id, turned));
             now = turned;
@@ -373,7 +378,7 @@ mod tests {
     #[test]
     fn whole_numbers_go_one_by_one_and_the_arrows_turn_it() {
         let mut bench = Bench::new();
-        bench.drag(at(1), vec2(0.0, -40.0));
+        bench.drag(at(1), vec2(0.0, -STEP as f32));
         assert_eq!((bench.tone, bench.octave), (0.5, 1));
         bench.frame(vec![Event::Key {
             key: Key::ArrowUp,
