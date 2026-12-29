@@ -2,7 +2,7 @@
 
 What changes for who uses the crates, all at one version. The whole history is in git.
 
-## 0.0.7 - 2026-12-29
+## 0.0.7 - 2026-12-30
 
 ### Breaking
 
