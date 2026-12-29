@@ -99,7 +99,13 @@ impl Program {
         let made = [format!("{name}_bg.wasm"), format!("{name}.js")];
         let made = made.map(|file| std::fs::read(folder.join(file)));
         let [program, script] = made.map(|file| file.map_err(|e| e.to_string()));
-        let html = page_of(&title, &name, &program?, &script?);
+        let loading = match &said.loading {
+            Some(own) => {
+                std::fs::read_to_string(own).map_err(|e| format!("{}: {e}", own.display()))?
+            }
+            None => include_str!("loading.html").to_owned(),
+        };
+        let html = page_of(&title, &name, &loading, &program?, &script?);
         let written = std::fs::write(folder.join("index.html"), html).and_then(|()| {
             let icon = folder.join("icon.png");
             match said.icon {
@@ -113,7 +119,7 @@ impl Program {
 }
 
 /// The page, which knows how long the program is and which build of it this is.
-fn page_of(title: &str, name: &str, program: &[u8], script: &[u8]) -> String {
+fn page_of(title: &str, name: &str, loading: &str, program: &[u8], script: &[u8]) -> String {
     let mut build = std::hash::DefaultHasher::new();
     (program, script).hash(&mut build);
     include_str!("page.html")
@@ -121,6 +127,8 @@ fn page_of(title: &str, name: &str, program: &[u8], script: &[u8]) -> String {
         .replace("{name}", name)
         .replace("{bytes}", &program.len().to_string())
         .replace("{build}", &format!("{:016x}", build.finish()))
+        // The last, so nothing in it is taken for one of these.
+        .replace("{loading}", loading)
 }
 
 /// The script knows where its program is: as a library, wasm-bindgen leaves that
@@ -131,11 +139,13 @@ fn for_a_page(bindgen: &mut Bindgen) -> &mut Bindgen {
 }
 
 /// What the program's `Cargo.toml` says of its application, which its page takes
-/// too: `productName` and `icons` of `[package.metadata.packager]`.
+/// too: `productName` and `icons` of `[package.metadata.packager]`, and `loading` of
+/// `[package.metadata.application]`, what is seen while the program comes.
 #[derive(Default)]
 struct Said {
     title: Option<String>,
     icon: Option<PathBuf>,
+    loading: Option<PathBuf>,
 }
 
 impl Said {
@@ -162,9 +172,12 @@ impl Said {
         let icons = packager["icons"].as_array().into_iter().flatten();
         let mut icons = icons.filter_map(|icon| icon.as_str());
         let icon = icons.find(|icon| icon.ends_with(".png"));
+        let beside = |file: &str| Some(manifest.parent()?.join(file));
+        let loading = &package["metadata"]["application"]["loading"];
         Self {
             title: packager["productName"].as_str().map(str::to_owned),
-            icon: icon.and_then(|icon| Some(manifest.parent()?.join(icon))),
+            icon: icon.and_then(beside),
+            loading: loading.as_str().and_then(beside),
         }
     }
 }
@@ -235,14 +248,14 @@ mod tests {
 
     #[test]
     fn a_page_says_how_long_its_program_is_and_which_build() {
-        let page = page_of("River", "river", &[0; 300], b"one");
-        assert!(page.contains(r#"max="300""#));
+        let page = page_of("River", "river", "<b>{name}</b>", &[0; 300], b"one");
+        assert!(page.contains("came / 300") && page.contains("<b>{name}</b>"));
         let build = |page: &str| {
             let (_, after) = page.split_once("./river_bg.wasm?").unwrap();
             after[..16].to_owned()
         };
         assert!(page.contains(&format!("./river.js?{}", build(&page))));
-        let next = page_of("River", "river", &[0; 300], b"two");
+        let next = page_of("River", "river", "", &[0; 300], b"two");
         assert_ne!(build(&page), build(&next));
     }
 
@@ -252,11 +265,12 @@ mod tests {
             { "manifest_path": "/other/Cargo.toml", "metadata": null },
             { "manifest_path": "/r/Cargo.toml", "metadata": { "packager": {
                 "productName": "River & Sea", "icons": ["tools/icon.png"],
-            } } },
+            }, "application": { "loading": "loading.html" } } },
         ] });
         let river = Said::read(&said, Path::new("/r/Cargo.toml"));
         assert_eq!(river.title.as_deref(), Some("River & Sea"));
         assert_eq!(river.icon, Some("/r/tools/icon.png".into()));
+        assert_eq!(river.loading, Some("/r/loading.html".into()));
         assert!(
             Said::read(&said, Path::new("/other/Cargo.toml"))
                 .title
