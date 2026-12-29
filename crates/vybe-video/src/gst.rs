@@ -408,7 +408,7 @@ impl Element {
     pub fn seconds(&self) -> Option<f32> {
         let mut time = 0;
         let known = unsafe { (api().gst_element_query_duration)(self.0, FORMAT_TIME, &mut time) };
-        (known != 0 && time >= 0).then(|| (time as f64 / SECOND as f64) as f32)
+        (known != 0 && time >= 0).then_some((time as f64 / SECOND as f64) as f32)
     }
 
     /// The next end or error, waiting for as long as it takes when `within`
@@ -536,7 +536,7 @@ impl Sample {
         unsafe {
             let buffer = (api().gst_sample_get_buffer)(self.0);
             let pts = (!buffer.is_null()).then(|| (*buffer).pts)?;
-            (pts != NONE).then(|| (pts as f64 / SECOND as f64) as f32)
+            (pts != NONE).then_some((pts as f64 / SECOND as f64) as f32)
         }
     }
 
