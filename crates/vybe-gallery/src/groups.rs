@@ -10,15 +10,6 @@ const PAPERS: [(usize, &str, &str); 4] = [
     (2, "Orange", "Low white on orange"),
     (3, "Sand", "Black on sand"),
 ];
-/// How wide the line around a sign is, in points.
-const LINES: [(f32, &str, &str); 6] = [
-    (0.0, "0", "No line"),
-    (0.5, "0.5", "Half a point"),
-    (0.75, "0.75", "Three quarters of a point"),
-    (1.0, "1", "A point"),
-    (1.5, "1.5", "A point and a half"),
-    (2.0, "2", "Two points"),
-];
 const COLOURS: [[egui::Color32; 2]; 4] = [
     [egui::Color32::WHITE, egui::Color32::BLACK],
     [egui::Color32::BLACK, egui::Color32::WHITE],
@@ -31,15 +22,15 @@ const COLOURS: [[egui::Color32; 2]; 4] = [
 
 #[derive(Clone, Copy, PartialEq)]
 enum Way {
-    Line,
+    Bare,
     Ground,
 }
 
 const WAYS: [(Way, &str, &str); 2] = [
     (
-        Way::Line,
-        "No ground, with a line",
-        "`IconButton::bare`: a line of the paper cuts the sign out of what is drawn",
+        Way::Bare,
+        "A soft shadow of the paper",
+        "`IconButton::bare`, over a picture whose colours are known",
     ),
     (
         Way::Ground,
@@ -55,7 +46,6 @@ const DISC: f32 = 74.0;
 
 pub struct Groups {
     paper: usize,
-    line: f32,
     /// Where the shape is, from the middle of its picture.
     at: egui::Vec2,
     locked: bool,
@@ -66,7 +56,6 @@ impl Groups {
     pub fn new() -> Self {
         Self {
             paper: 2,
-            line: icon::Bare::LINE,
             at: egui::vec2(-28.0, 56.0),
             locked: false,
             framed: true,
@@ -74,12 +63,7 @@ impl Groups {
     }
 
     pub fn show(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
-            segmented(ui, &mut self.paper, &PAPERS);
-            ui.add_space(12.0);
-            ui.label("Line");
-            segmented(ui, &mut self.line, &LINES);
-        });
+        segmented(ui, &mut self.paper, &PAPERS);
         ui.add_space(12.0);
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = egui::vec2(16.0, 20.0);
@@ -121,10 +105,7 @@ impl Groups {
             Way::Ground => (32.0, 5.0),
             _ => (44.0, 0.0),
         };
-        let bare = icon::Bare {
-            line: self.line,
-            ..icon::Bare::new(ink, paper)
-        };
+        let bare = icon::Bare::new(ink, paper);
         let button = |sign| {
             let button = IconButton::new(sign);
             match way {

@@ -81,35 +81,33 @@ icons! {
     WIND = "\u{e1b0}";
 }
 
-/// Signs with no ground of their own, over a picture: in its ink, with a line of its
-/// paper around them. On the paper the line is not seen, and over what is drawn it cuts
-/// the sign out.
+/// Signs with no ground of their own, over a picture: in its ink, with a soft shadow of
+/// its paper. On the paper the shadow is not seen, and over what is drawn it sets the
+/// sign apart.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Bare {
     pub ink: egui::Color32,
     pub paper: egui::Color32,
-    /// How wide the line of paper is, in points: 0 for none, over a flat ground.
-    pub line: f32,
-    /// Where the lines of paper go, when something is drawn between the picture and the
-    /// signs, such as a veil: a shape [kept](Self::under) before it. The veil falls on
-    /// the paper and on the lines alike.
+    /// Where the shadows go, when something is drawn between the picture and the signs,
+    /// such as a veil: a shape [kept](Self::under) before it. The veil falls on the paper
+    /// and on the shadows alike.
     pub under: Option<egui::layers::ShapeIdx>,
 }
 
 impl Bare {
-    /// The line that cuts a sign out of what is drawn under it.
-    pub const LINE: f32 = 1.0;
+    /// How far the shadow goes, in points, and in how many steps it fades.
+    const SOFT: f32 = 2.0;
+    const STEPS: u8 = 3;
 
     pub fn new(ink: egui::Color32, paper: egui::Color32) -> Self {
         Self {
             ink,
             paper,
-            line: Self::LINE,
             under: None,
         }
     }
 
-    /// Keeps the place of the lines here, for signs of this layer painted later in the
+    /// Keeps the place of the shadows here, for signs of this layer painted later in the
     /// frame.
     pub fn under(mut self, ui: &egui::Ui) -> Self {
         self.under = Some(ui.painter().add(egui::Shape::Vec(Vec::new())));
@@ -125,48 +123,66 @@ impl Bare {
         sign: &str,
         whole: bool,
     ) {
+        const TURNS: u8 = 12;
         let quiet = if whole { 1.0 } else { 0.75 };
         let ink = self.paper.lerp_to_gamma(self.ink, quiet);
         let galley = ui
             .painter()
             .layout_no_wrap(sign.to_owned(), font, egui::Color32::PLACEHOLDER);
         let corner = at - galley.mesh_bounds.center().to_vec2();
-        let copies = if self.line > 0.0 { 16 } else { 0 };
-        let lines = (0..copies).map(|step| {
-            let turn = egui::Vec2::angled(step as f32 / copies as f32 * std::f32::consts::TAU);
-            let at = corner + turn * self.line;
-            egui::epaint::TextShape::new(at, galley.clone(), self.paper).into()
+        let thin = faint(self.paper, 0.12);
+        let shadow = Self::steps().flat_map(|far| {
+            let galley = galley.clone();
+            (0..TURNS).map(move |turn| {
+                let turn = f32::from(turn) / f32::from(TURNS) * std::f32::consts::TAU;
+                let at = corner + egui::Vec2::angled(turn) * far;
+                egui::epaint::TextShape::new(at, galley.clone(), thin).into()
+            })
         });
-        self.cut(ui, lines);
+        self.shade(ui, shadow);
         ui.painter().galley(corner, galley, ink);
     }
 
     /// Paints the square of a sign that is on, whose sign is then in the paper.
     pub fn ground(&self, ui: &egui::Ui, square: egui::Rect, round: egui::CornerRadius) {
-        if self.line > 0.0 {
-            let around = egui::StrokeKind::Outside;
-            let line = egui::Stroke::new(self.line, self.paper);
-            let line = egui::epaint::RectShape::stroke(square, round, line, around);
-            self.cut(ui, [line.into()]);
-        }
+        let thin = faint(self.paper, 0.4);
+        let shadow = Self::steps().map(|far| {
+            let round = egui::epaint::CornerRadiusF32::from(round) + far.into();
+            egui::Shape::rect_filled(square.expand(far), round, thin)
+        });
+        self.shade(ui, shadow);
         ui.painter().rect_filled(square, round, self.ink);
     }
 
-    /// Paints what cuts a sign out of the picture, in the place kept for it.
-    fn cut(&self, ui: &egui::Ui, lines: impl IntoIterator<Item = egui::Shape>) {
+    /// How far from the sign each step of the shadow is.
+    fn steps() -> impl Iterator<Item = f32> {
+        (1..=Self::STEPS).map(|step| Self::SOFT * f32::from(step) / f32::from(Self::STEPS))
+    }
+
+    /// Paints a shadow, in the place kept for it.
+    fn shade(&self, ui: &egui::Ui, shadow: impl IntoIterator<Item = egui::Shape>) {
         let Some(under) = self.under else {
-            ui.painter().extend(lines);
+            ui.painter().extend(shadow);
             return;
         };
         ui.ctx().graphics_mut(|graphics| {
             let layer = graphics.entry(ui.layer_id());
             layer.mutate_shape(under, |kept| {
                 if let egui::Shape::Vec(kept) = &mut kept.shape {
-                    kept.extend(lines);
+                    kept.extend(shadow);
                 }
             });
         });
     }
+}
+
+/// A colour let through, to be mixed in light: `gamma_multiply` mixes darker, and a
+/// shadow of the paper would show on the paper.
+fn faint(colour: egui::Color32, through: f32) -> egui::Color32 {
+    let whole = egui::Rgba::from(colour);
+    let part = |light: f32| egui::ecolor::gamma_u8_from_linear_f32(light * through);
+    let [r, g, b] = [whole.r(), whole.g(), whole.b()].map(part);
+    egui::Color32::from_rgba_premultiplied(r, g, b, (through * 255.0).round() as u8)
 }
 
 /// Paints an icon with its drawing centred at `at`: a character's own box has
