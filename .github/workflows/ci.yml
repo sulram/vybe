@@ -43,6 +43,15 @@ jobs:
         run: cargo clippy --workspace --all-targets --all-features
       - name: Test (all features)
         run: cargo test --workspace --all-features
+      # What the crates promise in `rust-version`, built with that very compiler.
+      # Its warnings are not ours to mend: the newest one speaks above.
+      - name: Build on the oldest Rust
+        env:
+          RUSTFLAGS: ""
+        run: |
+          oldest=$(sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml).0
+          rustup toolchain install "$oldest" --profile minimal
+          cargo "+$oldest" check --locked --workspace --all-targets --all-features
 
   # Nothing to install there. The tests of video need GStreamer, and run on Linux.
   windows:
