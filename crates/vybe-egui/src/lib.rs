@@ -1,7 +1,7 @@
 //! # vybe-egui
 //!
 //! egui on the vybe core. egui's paint contract is textured triangles and
-//! scissor rectangles, so the renderer is one pipeline against the core's
+//! scissor rectangles, so the renderer is two pipelines, for letters and for pictures, against the core's
 //! wgpu.
 //!
 //! - [`Renderer`] draws a frame of egui into a view. It knows no window: a
@@ -82,9 +82,11 @@ struct Readme;
 mod panel;
 pub use panel::Panel;
 
-/// The egui backend: meshes into one pipeline, scissored draws.
+/// The egui backend: meshes, one draw each, scissored.
 pub struct Renderer {
-    pipeline: wgpu::RenderPipeline,
+    /// What is of the atlas of the font, plain shapes too.
+    letters: wgpu::RenderPipeline,
+    pictures: wgpu::RenderPipeline,
     uniforms: wgpu::Buffer,
     uniform_bg: wgpu::BindGroup,
     texture_layout: wgpu::BindGroupLayout,
@@ -180,52 +182,54 @@ impl Renderer {
             bind_group_layouts: &[Some(&uniform_layout), Some(&texture_layout)],
             immediate_size: 0,
         });
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("egui pipeline"),
-            layout: Some(&layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs"),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: 20, // pos (2×f32) + uv (2×f32) + color (4×u8)
-                    step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &[
-                        wgpu::VertexAttribute {
-                            format: wgpu::VertexFormat::Float32x2,
-                            offset: 0,
-                            shader_location: 0,
-                        },
-                        wgpu::VertexAttribute {
-                            format: wgpu::VertexFormat::Float32x2,
-                            offset: 8,
-                            shader_location: 1,
-                        },
-                        wgpu::VertexAttribute {
-                            format: wgpu::VertexFormat::Unorm8x4,
-                            offset: 16,
-                            shader_location: 2,
-                        },
-                    ],
-                })],
-                compilation_options: Default::default(),
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format,
-                    // egui colors are premultiplied.
-                    blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: Default::default(),
-            }),
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: None,
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
-        });
+        let pipeline = |fragment| {
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("egui pipeline"),
+                layout: Some(&layout),
+                vertex: wgpu::VertexState {
+                    module: &shader,
+                    entry_point: Some("vs"),
+                    buffers: &[Some(wgpu::VertexBufferLayout {
+                        array_stride: 20, // pos (2×f32) + uv (2×f32) + color (4×u8)
+                        step_mode: wgpu::VertexStepMode::Vertex,
+                        attributes: &[
+                            wgpu::VertexAttribute {
+                                format: wgpu::VertexFormat::Float32x2,
+                                offset: 0,
+                                shader_location: 0,
+                            },
+                            wgpu::VertexAttribute {
+                                format: wgpu::VertexFormat::Float32x2,
+                                offset: 8,
+                                shader_location: 1,
+                            },
+                            wgpu::VertexAttribute {
+                                format: wgpu::VertexFormat::Unorm8x4,
+                                offset: 16,
+                                shader_location: 2,
+                            },
+                        ],
+                    })],
+                    compilation_options: Default::default(),
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: &shader,
+                    entry_point: Some(fragment),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format,
+                        // egui colors are premultiplied.
+                        blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                    compilation_options: Default::default(),
+                }),
+                primitive: wgpu::PrimitiveState::default(),
+                depth_stencil: None,
+                multisample: wgpu::MultisampleState::default(),
+                multiview_mask: None,
+                cache: None,
+            })
+        };
 
         let uniforms = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("egui uniforms"),
@@ -249,7 +253,8 @@ impl Renderer {
         });
 
         Self {
-            pipeline,
+            letters: pipeline("fs_font"),
+            pictures: pipeline("fs"),
             uniforms,
             uniform_bg,
             texture_layout,
@@ -325,7 +330,6 @@ impl Renderer {
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
-            pass.set_pipeline(&self.pipeline);
             pass.set_bind_group(0, &self.uniform_bg, &[]);
             pass.set_index_buffer(self.indices.buffer.slice(..), wgpu::IndexFormat::Uint32);
 
@@ -342,6 +346,10 @@ impl Renderer {
                     continue;
                 }
                 pass.set_scissor_rect(x, y, w, h);
+                pass.set_pipeline(match tex_id {
+                    egui::TextureId::Managed(0) => &self.letters,
+                    _ => &self.pictures,
+                });
                 pass.set_bind_group(1, bind_group, &[]);
                 // The buffer begins at the mesh: WebGL2 has no base vertex to draw from.
                 pass.set_vertex_buffer(0, self.vertices.buffer.slice(vertices_at..));

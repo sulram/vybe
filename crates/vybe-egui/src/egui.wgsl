@@ -48,3 +48,15 @@ fn vs(in: VsIn) -> VsOut {
 fn fs(in: VsOut) -> @location(0) vec4<f32> {
     return in.color * textureSample(tex, samp, in.uv);
 }
+
+// Letters, icons and plain shapes, all in the atlas of the font. Light that is mixed
+// thickens a light letter on dark and thins no dark one on light: a light one has its
+// coverage bent to look as its font draws it. The colour and what it covers bend alike,
+// so on a ground of its own colour a letter leaves no edge.
+@fragment
+fn fs_font(in: VsOut) -> @location(0) vec4<f32> {
+    let coverage = textureSample(tex, samp, in.uv).a;
+    let light = dot(in.color.rgb, vec3<f32>(0.2126, 0.7152, 0.0722)) / max(in.color.a, 0.001);
+    let bent = srgb_to_linear(vec3<f32>(coverage)).r;
+    return in.color * mix(coverage, bent, sqrt(clamp(light, 0.0, 1.0)));
+}
