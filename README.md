@@ -1,6 +1,13 @@
+<img src="https://raw.githubusercontent.com/sulram/vybe/main/crates/vybe-cli/src/icon.png" alt="The mark of vybe: a V whose right arm is made of triangles" width="96" height="96">
+
 # vybe
 
 ## Creative Coding Engine
+
+**A few lines of Rust, a picture that moves.**
+
+Draw with code, on the GPU. The same sketch opens in a window on macOS, Windows
+and Linux, and in a browser, on a phone too.
 
 ![A cone of black and white rings that comes out of the page and leans to one side](https://raw.githubusercontent.com/sulram/vybe/main/docs/images/cone.png)
 
@@ -27,10 +34,9 @@ fn main() {
 }
 ```
 
-Shapes, feedback, layers, particles and video for live visuals, in **Rust** on
-**wgpu**, inspired by Olivia Jack's Hydra and Dimitre's Braid. Write a picture
-as a chain in Rust or as a patch in a text file. It runs on macOS, Windows and
-Linux.
+Shapes, feedback, layers, particles and video, on **wgpu**, inspired by Olivia
+Jack's Hydra and Dimitre's Braid. Write a picture as a chain in Rust or as a
+patch in a text file.
 
 ## Start
 
@@ -46,6 +52,20 @@ fn main() {
     circle(0.25).soft(1.0).hue(200.0).show();
 }
 ```
+
+The same program runs in a browser, on a phone too:
+
+```sh
+cargo install vybe-cli                     # the `vybe` command
+rustup target add wasm32-unknown-unknown   # once
+
+vybe run --web                             # compiles it and opens the page
+vybe build --web --release --out site      # a folder for any server
+```
+
+While it loads, the page shows an icon, a bar and the megabytes that have come;
+the icon, or the whole screen, may be your own
+([what differs in a browser](https://github.com/sulram/vybe/blob/main/crates/vybe-window/README.md#in-a-browser)).
 
 `vybe` is one name for a set of crates. Alone it is the core; each feature
 brings a part, and what is off is neither fetched nor compiled:
@@ -89,7 +109,7 @@ charged -> waiting   t = 0 & held off    cut
 burst   -> waiting   held off            fade 1.5s
 ```
 
-The `vybe` command checks it, draws it and plays it:
+The same `vybe` command checks it, draws it and plays it:
 
 ```
 vybe check  face.vy                                   # mistakes, before any GPU work
