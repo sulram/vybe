@@ -95,8 +95,8 @@ pub struct Bare {
 }
 
 impl Bare {
-    /// How far the shadow goes, in points, and in how many steps it fades.
-    const SOFT: f32 = 2.0;
+    /// How far the shadow goes, in points: a wider one thickens the sign; and in how many steps it fades.
+    const SOFT: f32 = 1.0;
     const STEPS: u8 = 3;
 
     pub fn new(ink: egui::Color32, paper: egui::Color32) -> Self {
