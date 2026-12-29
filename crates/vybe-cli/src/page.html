@@ -9,12 +9,39 @@
   html, body { margin: 0; height: 100%; overflow: hidden; background: #111; }
   /* The program takes every touch: the page neither scrolls nor zooms. */
   canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
+  /* Until the first picture, when the program takes it away. */
+  #vybe-loading { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 24px; background: #111; pointer-events: none; }
+  #vybe-loading img { width: 96px; height: 96px; }
+  #vybe-loading progress { appearance: none; width: 128px; height: 2px; border: 0; background: #333; }
+  #vybe-loading ::-webkit-progress-bar { background: #333; }
+  #vybe-loading ::-webkit-progress-value { background: #ddd; }
+  #vybe-loading ::-moz-progress-bar { background: #ddd; }
 </style>
 <body>
+<div id="vybe-loading"><img src="icon.png" alt=""><progress max="{bytes}" value="0" aria-label="Loading {title}"></progress></div>
 <script type="module">
-  import start from "./{name}.js";
+  // The bytes are counted as they come, and compiled as they come too.
+  const counted = (answer) => {
+    if (!answer.ok) throw new Error(`${answer.status} ${answer.url}`);
+    const bar = document.querySelector("#vybe-loading progress");
+    const reader = answer.body.getReader();
+    const body = new ReadableStream({
+      async pull(to) {
+        const { done, value } = await reader.read();
+        if (done) return to.close();
+        bar.value += value.length;
+        to.enqueue(value);
+      },
+    });
+    return new Response(body, { headers: { "Content-Type": "application/wasm" } });
+  };
+  // Each build has an address of its own, so a browser never joins the script it kept
+  // of one with the program of another.
+  const program = fetch("./{name}_bg.wasm?{build}").then(counted);
   // The loop leaves the first call by an exception, and goes on by the page's frames.
-  start().catch((e) => {
+  Promise.all([import("./{name}.js?{build}"), program]).then(([script, program]) =>
+    script.default({ module_or_path: program })
+  ).catch((e) => {
     if (String(e).includes("Using exceptions for control flow")) return;
     // Once it runs, the program says what stops it; before that, the page does.
     if (!document.querySelector("canvas, #vybe-note")) {

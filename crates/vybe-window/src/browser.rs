@@ -60,7 +60,20 @@ fn tell_panics() {
     }));
 }
 
+/// Takes away `#vybe-loading`, what a page may show until the first picture.
+pub fn drawn() {
+    thread_local!(static SEEN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+    if SEEN.replace(true) {
+        return;
+    }
+    let document = web_sys::window().and_then(|page| page.document());
+    if let Some(shown) = document.and_then(|page| page.get_element_by_id("vybe-loading")) {
+        shown.remove();
+    }
+}
+
 fn stop(why: &str) {
+    drawn();
     let style = "inset: 0; display: grid; place-content: center; padding: 32px;";
     note(why, style, "");
 }

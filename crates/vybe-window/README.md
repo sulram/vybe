@@ -89,6 +89,7 @@ vybe build --web --release --out site   # a folder for any server
 It asks for `rustup target add wasm32-unknown-unknown`, once. What differs there:
 
 - `run` never returns. What stops the program is said on the page (`#vybe-note`), and so is a machine with no graphics card, where it is slow.
+- The page shows the program's icon and how much of it has come, `#vybe-loading`, until the first picture is drawn. A page of your own may have an element of that name: `run` takes it away.
 - The size is the page's: `Setup::size` and `least` are for a desktop.
 - There is one window and one screen.
 - A browser gives WebGPU, and with it compute shaders, only at an `https` address or on the same machine: a phone at `--lan` draws with WebGL2.

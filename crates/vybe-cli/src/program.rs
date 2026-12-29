@@ -1,5 +1,6 @@
 //! A Rust program: cargo builds it, and this runs it in a window or a browser.
 
+use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -95,9 +96,10 @@ impl Program {
         })?;
         let said = Said::of(&manifest);
         let title = said.title.unwrap_or_else(|| name.to_string());
-        let html = include_str!("page.html")
-            .replace("{title}", &escaped(&title))
-            .replace("{name}", &name);
+        let made = [format!("{name}_bg.wasm"), format!("{name}.js")];
+        let made = made.map(|file| std::fs::read(folder.join(file)));
+        let [program, script] = made.map(|file| file.map_err(|e| e.to_string()));
+        let html = page_of(&title, &name, &program?, &script?);
         let written = std::fs::write(folder.join("index.html"), html).and_then(|()| {
             let icon = folder.join("icon.png");
             match said.icon {
@@ -108,6 +110,17 @@ impl Program {
         written.map_err(|e| format!("{}: {e}", folder.display()))?;
         Ok(folder)
     }
+}
+
+/// The page, which knows how long the program is and which build of it this is.
+fn page_of(title: &str, name: &str, program: &[u8], script: &[u8]) -> String {
+    let mut build = std::hash::DefaultHasher::new();
+    (program, script).hash(&mut build);
+    include_str!("page.html")
+        .replace("{title}", &escaped(title))
+        .replace("{name}", name)
+        .replace("{bytes}", &program.len().to_string())
+        .replace("{build}", &format!("{:016x}", build.finish()))
 }
 
 /// The script knows where its program is: as a library, wasm-bindgen leaves that
@@ -157,7 +170,8 @@ impl Said {
 }
 
 fn escaped(text: &str) -> String {
-    text.replace('&', "&amp;").replace('<', "&lt;")
+    let text = text.replace('&', "&amp;").replace('<', "&lt;");
+    text.replace('"', "&quot;")
 }
 
 /// The one program among what cargo says it built, and its `Cargo.toml`.
@@ -217,6 +231,19 @@ mod tests {
         let page = for_a_page(bindgen.input_bytes("river", empty));
         let made = page.generate_output().unwrap();
         assert!(made.js().contains("river_bg.wasm"), "{}", made.js());
+    }
+
+    #[test]
+    fn a_page_says_how_long_its_program_is_and_which_build() {
+        let page = page_of("River", "river", &[0; 300], b"one");
+        assert!(page.contains(r#"max="300""#));
+        let build = |page: &str| {
+            let (_, after) = page.split_once("./river_bg.wasm?").unwrap();
+            after[..16].to_owned()
+        };
+        assert!(page.contains(&format!("./river.js?{}", build(&page))));
+        let next = page_of("River", "river", &[0; 300], b"two");
+        assert_ne!(build(&page), build(&next));
     }
 
     #[test]

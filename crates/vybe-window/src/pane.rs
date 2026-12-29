@@ -384,6 +384,8 @@ impl Pane {
     pub fn present(&self, gpu: &Gpu, picture: wgpu::SurfaceTexture) {
         self.window.pre_present_notify();
         gpu.queue.present(picture);
+        #[cfg(target_arch = "wasm32")]
+        crate::browser::drawn();
         if self.reveal.take() {
             self.window.set_visible(true);
         }
