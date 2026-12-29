@@ -89,7 +89,7 @@ vybe build --web --release --out site   # a folder for any server
 It asks for `rustup target add wasm32-unknown-unknown`, once. What differs there:
 
 - `run` never returns. What stops the program is said on the page (`#vybe-note`), and so is a machine with no graphics card, where it is slow.
-- The page shows the program's icon and how much of it has come, `#vybe-loading`, until the first picture is drawn. A program may have its own in place of them, a piece of HTML named in its `Cargo.toml`, where `--loaded` goes from 0 to 1: `loading = "loading.html"` in `[package.metadata.application]`, and in it, for a bar, `width: calc(100% * var(--loaded))`. An element with `data-came` says the megabytes that came, and one with `data-whole` all of them. A page of your own may have an element of that name: `run` takes it away.
+- The page shows the program's icon, a bar and the megabytes that have come, `#vybe-loading`, until the first picture is drawn. A program may have its own in place of them, a piece of HTML named in its `Cargo.toml`, where `--loaded` goes from 0 to 1: `loading = "loading.html"` in `[package.metadata.application]`, and in it, for a bar, `width: calc(100% * var(--loaded))`. An element with `data-came` says the megabytes that came, and one with `data-whole` all of them; the font `vybe-numbers` has what they need. A page of your own may have an element of that name: `run` takes it away.
 - The size is the page's: `Setup::size` and `least` are for a desktop.
 - There is one window and one screen.
 - A browser gives WebGPU, and with it compute shaders, only at an `https` address or on the same machine: a phone at `--lan` draws with WebGL2.
