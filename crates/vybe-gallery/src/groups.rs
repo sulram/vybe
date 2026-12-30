@@ -4,6 +4,8 @@
 use vybe_egui::widget::{IconButton, segmented};
 use vybe_egui::{egui, floating, icon, theme};
 
+use crate::title;
+
 const PAPERS: [(usize, &str, &str); 4] = [
     (0, "White", "Black on white"),
     (1, "Black", "White on black"),
@@ -63,6 +65,11 @@ impl Groups {
     }
 
     pub fn show(&mut self, ui: &mut egui::Ui) {
+        title(
+            ui,
+            "Floating buttons",
+            "Buttons that stand over a picture, alone or a few together. Drag the shape under them. A lit one is on.",
+        );
         segmented(ui, &mut self.paper, &PAPERS);
         ui.add_space(12.0);
         ui.horizontal_wrapped(|ui| {

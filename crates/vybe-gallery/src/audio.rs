@@ -9,6 +9,8 @@ use vybe_egui::section::{Look, Section, Sections};
 use vybe_egui::widget::IconButton;
 use vybe_egui::{egui, theme};
 
+use crate::title;
+
 const RATE: f32 = 48_000.0;
 
 /// The tone, which is drawn and not played.
@@ -56,6 +58,11 @@ impl Audio {
     }
 
     pub fn show(&mut self, ui: &mut egui::Ui) {
+        title(
+            ui,
+            "Audio",
+            "The face of an instrument. A knob turns up as it is dragged up.",
+        );
         let now = ui.input(|input| input.time);
         let heard = self.tone.last(now);
         ui.horizontal_top(|ui| {

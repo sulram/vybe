@@ -215,7 +215,7 @@ impl Showcase {
         let picture = picture.show(ui, |ui| {
             let rect = self.picture(ui);
             meter.done("river");
-            crate::meter(ui, meter, rect.min + vec2(12.0, 12.0));
+            crate::meter::corner(ui, meter, rect.min + vec2(12.0, 12.0));
             rect
         });
         let rect = picture.inner;
@@ -331,19 +331,19 @@ impl Showcase {
         group.show(ui, |list| {
             let says = format!("wind {:.2} · swell {:.2}", self.wind, self.water.swell);
             list.add(Section::new("Water").summary(says).open(), |ui| {
-                knob(ui, "Wind", &mut self.wind, 0.0..=1.5);
-                knob(ui, "Swell", &mut self.water.swell, 0.0..=0.5);
+                slider(ui, "Wind", &mut self.wind, 0.0..=1.5);
+                slider(ui, "Swell", &mut self.water.swell, 0.0..=0.5);
             });
             let says = format!("{} · {:.1} pt", self.lines, self.width);
             list.add(Section::new("Lines").summary(says).open(), |ui| {
                 ui.label("How many");
                 theme::slider(ui, egui::Slider::new(&mut self.lines, 12..=140));
-                knob(ui, "Width", &mut self.width, 0.5..=4.0);
+                slider(ui, "Width", &mut self.width, 0.5..=4.0);
             });
             let stone = &mut self.water.stones[self.chosen];
             let says = format!("{} · {:.2}", stone.name, stone.radius);
             list.add(Section::new("Stone").summary(says).open(), |ui| {
-                knob(ui, "Radius", &mut stone.radius, 0.03..=0.3);
+                slider(ui, "Radius", &mut stone.radius, 0.03..=0.3);
                 for (axis, at) in [("Across", &mut stone.at.x), ("Down", &mut stone.at.y)] {
                     let field = egui::DragValue::new(at).speed(0.002).max_decimals(2);
                     value(ui, axis, theme::VALUE, |ui| ui.add(field));
@@ -462,7 +462,7 @@ fn copied(settings: String) -> Toast {
         .passes()
 }
 
-fn knob(ui: &mut egui::Ui, name: &str, value: &mut f32, range: std::ops::RangeInclusive<f32>) {
+fn slider(ui: &mut egui::Ui, name: &str, value: &mut f32, range: std::ops::RangeInclusive<f32>) {
     ui.label(name);
     theme::slider(ui, egui::Slider::new(value, range).max_decimals(2));
 }
