@@ -16,6 +16,7 @@ use vybe_egui::{Panel, egui, theme};
 
 mod audio;
 mod chips;
+mod colour_selection;
 mod colours;
 mod controls;
 mod cycle;
@@ -40,6 +41,7 @@ const SIZE: [f32; 2] = [1200.0, 760.0];
 enum Page {
     Showcase,
     Controls,
+    ColourSelection,
     Keys,
     Switches,
     Audio,
@@ -60,9 +62,10 @@ enum Page {
     Icons,
 }
 
-const PAGES: [(Page, &str); 20] = [
+const PAGES: [(Page, &str); 21] = [
     (Page::Showcase, "Showcase"),
     (Page::Controls, "Controls"),
+    (Page::ColourSelection, "Colour selection"),
     (Page::Keys, "Keys"),
     (Page::Switches, "Switches"),
     (Page::Audio, "Audio"),
@@ -112,6 +115,7 @@ struct Gallery {
     at: Option<String>,
     showcase: showcase::Showcase,
     controls: controls::Controls,
+    chosen: colour_selection::Chosen,
     keys: keys::Keys,
     switches: switches::Switches,
     audio: audio::Audio,
@@ -143,6 +147,7 @@ impl Gallery {
             at: None,
             showcase: showcase::Showcase::new(),
             controls: controls::Controls::new(),
+            chosen: colour_selection::Chosen::new(),
             keys: keys::Keys::default(),
             switches: switches::Switches::new(),
             audio: audio::Audio::new(),
@@ -244,6 +249,7 @@ impl Gallery {
                     .auto_shrink(false)
                     .show(ui, |ui| match self.page {
                         Page::Controls => self.controls.show(ui),
+                        Page::ColourSelection => self.chosen.show(ui),
                         Page::Keys => self.keys.show(ui),
                         Page::Switches => self.switches.show(ui),
                         Page::Audio => self.audio.show(ui),

@@ -1,6 +1,5 @@
 //! The page of the controls: egui's own and a few of the crate's, in one form.
 
-use vybe_egui::select::select;
 use vybe_egui::text_area::TextArea;
 use vybe_egui::widget::{
     self, Hint, IconButton, accent, choice, choose, segmented, segmented_wide, text_field,
@@ -17,7 +16,6 @@ pub struct Controls {
     amount: f32,
     far: f64,
     choice: usize,
-    look: usize,
     face: usize,
     ticked: [bool; 2],
     magnet: bool,
@@ -34,7 +32,6 @@ impl Controls {
             amount: 0.12,
             far: 24.0,
             choice: 0,
-            look: 0,
             face: 2,
             ticked: [false, true],
             magnet: true,
@@ -115,19 +112,6 @@ impl Controls {
                             choose(ui, &mut self.choice, i, kind);
                         }
                     });
-                ui.end_row();
-
-                ui.label("colours");
-                let looks: [(usize, &str, &[egui::Color32]); 4] = [
-                    (0, "Night", &[egui::Color32::BLACK, theme::WARNING]),
-                    (1, "Paper", &[egui::Color32::WHITE, egui::Color32::BLACK]),
-                    (2, "One colour", &[theme::INFO]),
-                    (3, "None", &[]),
-                ];
-                ui.scope(|ui| {
-                    ui.set_max_width(180.0);
-                    select(ui, (id, "colours"), &mut self.look, &looks);
-                });
                 ui.end_row();
 
                 ui.label("one of a few");

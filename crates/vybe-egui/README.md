@@ -57,7 +57,9 @@ What is not in this table is egui's own, and wears the theme with no setup: `ui.
 | A button that is an icon, a tool that is lit | `widget::IconButton` | Controls |
 | A line of a list, a word that is chosen | `widget::choice`, `choose`, `Choice` | Controls |
 | One of a few ways | `widget::segmented`; in a panel, `segmented_wide` | Controls |
-| One of several, with its colours: a dot, or a ground and what is on it | `select::select` | Controls |
+| One of several, with its colours: a dot, or a ground and what is on it | `select::select` | Colour selection |
+| A colour out of a palette | `colour::palette`, a field that opens it; `colour::grid` where there is room for it in the open | Colour selection |
+| Any colour, by eye or by its values in RGB or HSV | egui's `ui.color_edit_button_srgb` | Colour selection |
 | The one thing a bar is for | `widget::accent` | Controls |
 | The title of a page or a panel | `widget::title` | every page |
 | The top of a panel: a title, a mark, a bar | `widget::head` | every page |
@@ -90,7 +92,7 @@ What is not in this table is egui's own, and wears the theme with no setup: `ui.
 | A window to read and close | `floating::dialog` | Keys |
 | What a program is, who makes it and with what | `about::About` | |
 | A second window of the system | egui's `ctx.show_viewport_deferred`, inside `window::run` | Windows |
-| A colour | the constants of `theme`, such as `theme::TEXT_MUTED` | Colours |
+| A colour of the interface itself | the constants of `theme`, such as `theme::TEXT_MUTED` | Colours |
 | An icon | the constants of `icon`; each is a character, so it goes in any label | Icons |
 
 An icon of Lucide that `icon` does not name yet: a click on it in the gallery copies the line to add.

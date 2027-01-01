@@ -15,6 +15,8 @@
 //!   width, the sections of a panel that open and close, a clock of what takes
 //!   turns, a tree that opens,
 //!   closes and is arranged by dragging, things in an order side by side, and the notes over a window.
+//! - `select` and `colour` choose a colour: out of a few with names, or out of a
+//!   palette.
 //! - [`glide`] is a scroll a finger throws, for a program that runs on a phone.
 //! - `window::run` (with the feature `winit`) is a whole window for a program
 //!   that is its interface and nothing else, and the windows it opens beside
@@ -36,6 +38,8 @@ pub use egui;
 pub mod about;
 #[cfg(feature = "theme")]
 pub mod chips;
+#[cfg(feature = "theme")]
+pub mod colour;
 #[cfg(feature = "theme")]
 pub mod cycle;
 #[cfg(feature = "theme")]

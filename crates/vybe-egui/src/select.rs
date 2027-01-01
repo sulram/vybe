@@ -40,20 +40,51 @@ pub fn select<T: PartialEq + Copy>(
     value: &mut T,
     ways: &[(T, &str, &[Color32])],
 ) -> bool {
+    // The words of the list start on one line, after the most dots.
+    let dots = ways.iter().map(|(.., colours)| colours.len()).max();
+    let dots = dots.unwrap_or(0);
+    let chosen = ways.iter().find(|(this, ..)| this == value);
+    let (_, word, colours) = chosen.copied().unwrap_or((*value, "", &[]));
+    let (rect, popup) = field(ui, salt, word, word, colours);
+
+    let mut changed = false;
+    popup.width(rect.width()).show(|ui| {
+        ui.set_min_width(ui.available_width());
+        ui.spacing_mut().item_spacing.y = 2.0;
+        let tall = ui.spacing().combo_height;
+        ScrollArea::vertical().max_height(tall).show(ui, |ui| {
+            for (this, word, colours) in ways {
+                if row(ui, this == value, word, (colours, dots)).clicked() {
+                    changed |= this != value;
+                    *value = *this;
+                    // A key chooses too, and only a click of the pointer closes
+                    // a list by itself.
+                    ui.close_kind(egui::UiKind::Menu);
+                }
+            }
+        });
+    });
+    changed
+}
+
+/// The closed field, with its colours and its `word`, and what it opens.
+/// `says` is its value to a screen reader.
+pub(crate) fn field(
+    ui: &mut Ui,
+    salt: impl egui::AsId,
+    says: &str,
+    word: &str,
+    colours: &[Color32],
+) -> (Rect, Popup<'static>) {
     let id = ui.make_persistent_id(salt);
     let size = vec2(ui.available_width(), ui.spacing().interact_size.y);
     let (_, rect) = ui.allocate_space(size);
     let response = ui.interact(rect, id, Sense::click());
     let popup = Popup::menu(&response).id(id.with("list"));
-    // The words of the list start on one line, after the most dots.
-    let dots = ways.iter().map(|(.., colours)| colours.len()).max();
-    let dots = dots.unwrap_or(0);
     let look = match popup.is_open() {
         true => ui.visuals().widgets.open,
         false => *ui.style().interact(&response),
     };
-    let chosen = ways.iter().find(|(this, ..)| this == value);
-    let (_, word, colours) = chosen.copied().unwrap_or((*value, "", &[]));
     ui.painter().rect(
         rect,
         look.corner_radius,
@@ -70,23 +101,8 @@ pub fn select<T: PartialEq + Copy>(
         ink,
         icon::CHEVRON_DOWN,
     );
-    response.widget_info(|| WidgetInfo::labeled(WidgetType::ComboBox, ui.is_enabled(), word));
-
-    let mut changed = false;
-    popup.width(rect.width()).show(|ui| {
-        ui.set_min_width(ui.available_width());
-        ui.spacing_mut().item_spacing.y = 2.0;
-        let tall = ui.spacing().combo_height;
-        ScrollArea::vertical().max_height(tall).show(ui, |ui| {
-            for (this, word, colours) in ways {
-                if row(ui, this == value, word, (colours, dots)).clicked() && this != value {
-                    *value = *this;
-                    changed = true;
-                }
-            }
-        });
-    });
-    changed
+    response.widget_info(|| WidgetInfo::labeled(WidgetType::ComboBox, ui.is_enabled(), says));
+    (rect, popup)
 }
 
 /// A line of the open list.
