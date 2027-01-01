@@ -2,7 +2,7 @@
 # letter, icon and control of vybe-egui, in a window or a browser.
 [package]
 name = "vybe-gallery"
-version = "0.0.7"
+version = "0.0.8"
 edition = "2024"
 rust-version = "1.92"
 description = "Every control of vybe-egui, live, in a window or a browser."

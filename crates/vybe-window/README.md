@@ -4,8 +4,8 @@ A window to draw in with the GPU, on [`vybe-core`](https://crates.io/crates/vybe
 
 ```toml
 [dependencies]
-vybe-window = "0.0.7"
-vybe-core = "0.0.7"
+vybe-window = "0.0.8"
+vybe-core = "0.0.8"
 ```
 
 The set under one name brings both: `vybe`, with the feature `window`, has this crate as `vybe::window`.

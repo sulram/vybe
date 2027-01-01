@@ -1,6 +1,6 @@
 [package]
 name = "vybe-cli"
-version = "0.0.7"
+version = "0.0.8"
 edition = "2024"
 rust-version = "1.92"
 description = "The `vybe` command: runs a creative-coding program in a window or a browser, and checks, draws and plays a .vy patch."

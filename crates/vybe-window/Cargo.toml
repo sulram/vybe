@@ -2,7 +2,7 @@
 # drawn. It knows no interface and no scene: both are drawn by its caller.
 [package]
 name = "vybe-window"
-version = "0.0.7"
+version = "0.0.8"
 edition = "2024"
 rust-version = "1.92"
 description = "A window to draw in with wgpu, the loop that keeps it drawn, and the screens a show covers."

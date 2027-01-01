@@ -2,6 +2,18 @@
 
 What changes for who uses the crates, all at one version. The whole history is in git.
 
+## 0.0.8 - 2027-01-01
+
+### New
+
+- **egui:** any colour with how much it covers
+- **egui:** any colour, by eye, by its hexadecimal, or in RGB, HSV or HSL
+- **egui:** a colour chosen out of a palette, in a field that opens it or in the open
+
+### Fixed
+
+- **gallery:** a page whose name has a space opens from the command line
+
 ## 0.0.7 - 2026-12-30
 
 ### Breaking

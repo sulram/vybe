@@ -8,12 +8,12 @@ members = ["crates/*"]
 
 # The crates of the set, by path here and by version on crates.io.
 [workspace.dependencies]
-vybe-core = { path = "crates/vybe-core", version = "0.0.7" }
-vybe-window = { path = "crates/vybe-window", version = "0.0.7" }
-vybe-sketch = { path = "crates/vybe-sketch", version = "0.0.7" }
-vybe-egui = { path = "crates/vybe-egui", version = "0.0.7" }
-vybe-video = { path = "crates/vybe-video", version = "0.0.7" }
-vybe-io = { path = "crates/vybe-io", version = "0.0.7" }
+vybe-core = { path = "crates/vybe-core", version = "0.0.8" }
+vybe-window = { path = "crates/vybe-window", version = "0.0.8" }
+vybe-sketch = { path = "crates/vybe-sketch", version = "0.0.8" }
+vybe-egui = { path = "crates/vybe-egui", version = "0.0.8" }
+vybe-video = { path = "crates/vybe-video", version = "0.0.8" }
+vybe-io = { path = "crates/vybe-io", version = "0.0.8" }
 # One version, exactly: a program and the `vybe` command that makes its page have
 # to agree on it to the digit, and saying it here is what makes them agree.
 wasm-bindgen = "=0.2.131"
@@ -21,7 +21,7 @@ wasm-bindgen-cli-support = "=0.2.131"
 
 [package]
 name = "vybe"
-version = "0.0.7"
+version = "0.0.8"
 edition = "2024"
 rust-version = "1.92"
 description = "The vybe creative-coding set on Rust + wgpu (WebGPU), under one name: the core, and by feature the sketch language, the egui interface, video and OSC."

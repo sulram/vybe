@@ -1,6 +1,6 @@
 [package]
 name = "vybe-io"
-version = "0.0.7"
+version = "0.0.8"
 edition = "2024"
 rust-version = "1.92"
 description = "vybe's doors to the outside: OSC in and out, and a projector's calibration on disk."
