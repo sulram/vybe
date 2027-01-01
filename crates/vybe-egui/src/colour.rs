@@ -1,6 +1,6 @@
 //! A colour, chosen: out of a palette with [`palette`] and [`grid`], or any
 //! there is with [`any`] and [`mixer`]. The first of each is a field that opens
-//! the second.
+//! the second. [`any_alpha`] and [`mixer_alpha`] also say how much it covers.
 //!
 //! ```
 //! # use vybe_egui::{egui, colour};
@@ -20,7 +20,7 @@ use crate::{icon, select, theme};
 
 mod mixer;
 
-pub use mixer::{any, mixer};
+pub use mixer::{any, any_alpha, mixer, mixer_alpha};
 
 /// The room of a colour in the grid, which is what a pointer or a finger hits.
 const CELL: f32 = 34.0;

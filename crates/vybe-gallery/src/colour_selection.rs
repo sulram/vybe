@@ -34,6 +34,7 @@ pub struct Chosen {
     look: usize,
     ink: Color32,
     any: Color32,
+    glass: [u8; 4],
 }
 
 impl Chosen {
@@ -42,6 +43,7 @@ impl Chosen {
             look: 0,
             ink: INKS[8],
             any: rgb(0xffaee4),
+            glass: [72, 191, 227, 140],
         }
     }
 
@@ -51,27 +53,34 @@ impl Chosen {
             "Colour selection",
             "A few colours with names, a palette with none, or any colour there is.",
         );
-        part(ui, "Named", "Each a word and its colours.", |ui| {
-            let looks: [(usize, &str, &[Color32]); 4] = [
-                (0, "Night", &[Color32::BLACK, theme::WARNING]),
-                (1, "Paper", &[Color32::WHITE, Color32::BLACK]),
-                (2, "One colour", &[theme::INFO]),
-                (3, "None", &[]),
-            ];
-            select(ui, "looks", &mut self.look, &looks);
-        });
-        // The field at the left, and what it opens beside it.
+        // The fields at the left, and what they open beside them.
         ui.horizontal_top(|ui| {
-            part(ui, "Palette", "A field that opens it.", |ui| {
-                colour::palette(ui, "ink", &mut self.ink, &INKS, 6);
+            ui.vertical(|ui| {
+                part(ui, "Named", "Each a word and its colours.", |ui| {
+                    let looks: [(usize, &str, &[Color32]); 4] = [
+                        (0, "Night", &[Color32::BLACK, theme::WARNING]),
+                        (1, "Paper", &[Color32::WHITE, Color32::BLACK]),
+                        (2, "One colour", &[theme::INFO]),
+                        (3, "None", &[]),
+                    ];
+                    select(ui, "looks", &mut self.look, &looks);
+                });
+                part(ui, "Palette", "A field that opens it.", |ui| {
+                    colour::palette(ui, "ink", &mut self.ink, &INKS, 6);
+                });
             });
             part(ui, "Palette, in the open", "Where there is room.", |ui| {
                 colour::grid(ui, &mut self.ink, &INKS, 6);
             });
         });
         ui.horizontal_top(|ui| {
-            part(ui, "Any colour", "A field that opens the mixer.", |ui| {
-                colour::any(ui, "any", &mut self.any);
+            ui.vertical(|ui| {
+                part(ui, "Any colour", "A field that opens the mixer.", |ui| {
+                    colour::any(ui, "any", &mut self.any);
+                });
+                part(ui, "With alpha", "And how much it covers.", |ui| {
+                    colour::any_alpha(ui, "glass", &mut self.glass);
+                });
             });
             part(
                 ui,
@@ -79,6 +88,14 @@ impl Chosen {
                 "By eye or by numbers.",
                 |ui| {
                     colour::mixer(ui, "mixer", &mut self.any);
+                },
+            );
+            part(
+                ui,
+                "With alpha, in the open",
+                "One bar and one number more.",
+                |ui| {
+                    colour::mixer_alpha(ui, "glass mixer", &mut self.glass);
                 },
             );
         });

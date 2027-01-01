@@ -25,14 +25,33 @@ const DOT: f32 = 7.0;
 /// `salt` tells it from the other lists of the panel.
 pub fn any(ui: &mut Ui, salt: impl egui::AsId, value: &mut Color32) -> bool {
     let says = hex(*value);
-    let (_, popup) = select::field(ui, salt, &says, &says, &[*value]);
+    opened(ui, salt, &says, *value, |ui| mixer(ui, "mixer", value))
+}
+
+/// [`any`] with how much it covers: red, green, blue and alpha, the first three
+/// not multiplied by the last. A `Color32` is, and forgets a colour as it fades.
+pub fn any_alpha(ui: &mut Ui, salt: impl egui::AsId, value: &mut [u8; 4]) -> bool {
+    let [r, g, b, a] = *value;
+    let says = hex_alpha(*value);
+    let seen = Color32::from_rgba_unmultiplied(r, g, b, a);
+    opened(ui, salt, &says, seen, |ui| mixer_alpha(ui, "mixer", value))
+}
+
+fn opened(
+    ui: &mut Ui,
+    salt: impl egui::AsId,
+    says: &str,
+    seen: Color32,
+    add: impl FnOnce(&mut Ui) -> bool,
+) -> bool {
+    let (_, popup) = select::field(ui, salt, says, says, &[seen]);
     let popup = popup
         .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
         // Fields and not the lines of a menu.
         .style(egui::style::StyleModifier::default());
     let shown = popup.show(|ui| {
         ui.set_width(WIDTH);
-        mixer(ui, "mixer", value)
+        add(ui)
     });
     shown.is_some_and(|shown| shown.inner)
 }
@@ -43,23 +62,43 @@ pub fn any(ui: &mut Ui, salt: impl egui::AsId, value: &mut Color32) -> bool {
 pub fn mixer(ui: &mut Ui, salt: impl egui::AsId, value: &mut Color32) -> bool {
     let id = ui.make_persistent_id(salt);
     let before = *value;
+    (*value, _) = mixed(ui, id, before, None);
+    *value != before
+}
+
+/// [`mixer`] with a bar of how much the colour covers, for the value of
+/// [`any_alpha`]. Its hexadecimal has eight digits; six change the colour and
+/// leave what it covers.
+pub fn mixer_alpha(ui: &mut Ui, salt: impl egui::AsId, value: &mut [u8; 4]) -> bool {
+    let id = ui.make_persistent_id(salt);
+    let before = *value;
+    let [r, g, b, a] = before;
+    let (colour, alpha) = mixed(ui, id, Color32::from_rgb(r, g, b), Some(a));
+    *value = [colour.r(), colour.g(), colour.b(), alpha.unwrap_or(a)];
+    *value != before
+}
+
+/// The mixer of an opaque colour, and of its alpha where it has one.
+fn mixed(ui: &mut Ui, id: Id, colour: Color32, mut alpha: Option<u8>) -> (Color32, Option<u8>) {
     // What a colour alone does not say: the hue of a grey, the saturation of
     // black. Kept, so a walk through black comes back to the same colour.
     let kept = ui.data(|data| data.get_temp::<Mix>(id));
-    let mut mix = kept.unwrap_or_else(|| Mix::of(before));
-    if mix.colour != before {
-        mix.set_colour(before);
+    let mut mix = kept.unwrap_or_else(|| Mix::of(colour));
+    if mix.colour != colour {
+        mix.set_colour(colour);
     }
     ui.vertical(|ui| {
         ui.spacing_mut().item_spacing.y = 8.0;
         square(ui, id.with("square"), &mut mix);
         hue(ui, id.with("hue"), &mut mix);
-        typed(ui, id.with("hex"), &mut mix);
-        numbers(ui, &mut mix);
+        if let Some(alpha) = &mut alpha {
+            cover(ui, id.with("alpha"), mix.colour, alpha);
+        }
+        typed(ui, id.with("hex"), &mut mix, &mut alpha);
+        numbers(ui, &mut mix, &mut alpha);
     });
-    *value = mix.colour;
     ui.data_mut(|data| data.insert_temp(id, mix));
-    mix.colour != before
+    (mix.colour, alpha)
 }
 
 /// Saturation to the right, value up.
@@ -105,12 +144,50 @@ fn hue(ui: &mut Ui, id: Id, mix: &mut Mix) {
     response.widget_info(|| WidgetInfo::slider(ui.is_enabled(), f64::from(h), "Hue"));
 }
 
+/// How much the colour covers, over squares that show through it.
+fn cover(ui: &mut Ui, id: Id, colour: Color32, alpha: &mut u8) {
+    let (rect, response) = place(ui, id, BAR);
+    if let Some(at) = response.interact_pointer_pos() {
+        *alpha = remap_clamp(at.x, rect.x_range(), 0.0..=255.0).round() as u8;
+    }
+    let [right, up] = arrows(ui, &response);
+    if right + up != 0.0 {
+        *alpha = of_percent(to_percent(*alpha).round() + right + up);
+    }
+    let side = BAR / 2.0;
+    ui.painter().rect_filled(rect, 0.0, select::UNDER[0]);
+    for i in 0..(rect.width() / side).ceil() as usize {
+        let at = rect.min + vec2(i as f32, (i % 2) as f32) * side;
+        let one = Rect::from_min_size(at, vec2(side, side)).intersect(rect);
+        ui.painter().rect_filled(one, 0.0, select::UNDER[1]);
+    }
+    let [r, g, b, _] = colour.to_array();
+    let of = |alpha: f32| Color32::from_rgba_unmultiplied(r, g, b, (alpha * 255.0).round() as u8);
+    sheet(ui, rect, [1, 1], |x, _| of(x));
+    let share = f32::from(*alpha) / 255.0;
+    let at = pos2(lerp(rect.x_range(), share), rect.center().y);
+    dot(ui, at, of(share), response.has_focus());
+    let now = f64::from(to_percent(*alpha).round());
+    response.widget_info(|| WidgetInfo::slider(ui.is_enabled(), now, "Alpha"));
+}
+
+fn to_percent(alpha: u8) -> f32 {
+    f32::from(alpha) / 2.55
+}
+
+fn of_percent(percent: f32) -> u8 {
+    (percent * 2.55).round() as u8
+}
+
 /// The hexadecimal, chosen whole by a click, to copy it or paste another over
-/// it. Six digits are taken as they are typed; three, which may be half of the
-/// six, as the field is left.
-fn typed(ui: &mut Ui, id: Id, mix: &mut Mix) {
+/// it. Six digits are taken as they are typed, and eight where there is an alpha;
+/// three or four, which may be on their way to six, as the field is left.
+fn typed(ui: &mut Ui, id: Id, mix: &mut Mix, alpha: &mut Option<u8>) {
     let kept = ui.data(|data| data.get_temp::<String>(id));
-    let mut text = kept.unwrap_or_else(|| hex(mix.colour));
+    let mut text = kept.unwrap_or_else(|| match *alpha {
+        Some(a) => hex_alpha([mix.colour.r(), mix.colour.g(), mix.colour.b(), a]),
+        None => hex(mix.colour),
+    });
     let field = TextEdit::singleline(&mut text)
         .id(id)
         // Of the field that opens it, where no two letters join.
@@ -127,11 +204,14 @@ fn typed(ui: &mut Ui, id: Id, mix: &mut Mix) {
     }
     let left = response.lost_focus() && !ui.input(|input| input.key_pressed(Key::Escape));
     if (response.changed() || left)
-        && let Some((colour, digits)) = read(&text)
-        && (digits == 6 || left)
-        && colour != mix.colour
+        && let Some(read) = read(&text)
+        && (read.whole || left)
+        && (read.alpha.is_none() || alpha.is_some())
     {
-        mix.set_colour(colour);
+        if read.colour != mix.colour {
+            mix.set_colour(read.colour);
+        }
+        *alpha = read.alpha.or(*alpha);
     }
     let typing = response.has_focus();
     ui.data_mut(|data| {
@@ -151,7 +231,7 @@ enum Numbers {
     Hsl,
 }
 
-fn numbers(ui: &mut Ui, mix: &mut Mix) {
+fn numbers(ui: &mut Ui, mix: &mut Mix, alpha: &mut Option<u8>) {
     // One for every mixer: a person thinks in one of them.
     let id = Id::new("vybe-egui colour numbers");
     let mut way = ui.data(|data| data.get_temp::<Numbers>(id).unwrap_or_default());
@@ -170,18 +250,28 @@ fn numbers(ui: &mut Ui, mix: &mut Mix) {
         Numbers::Hsl => (["H ", "S ", "L "], percent(mix.hsl)),
     };
     let mut changed = false;
-    row::cells(ui, 3, 56.0, |ui, i| {
+    let count = if alpha.is_some() { 4 } else { 3 };
+    row::cells(ui, count, 48.0, |ui, i| {
+        let field = |value, name, end, unit| {
+            DragValue::new(value)
+                .range(0.0..=end)
+                .max_decimals(0)
+                .prefix(name)
+                .suffix(unit)
+        };
+        if let (3, Some(alpha)) = (i, &mut *alpha) {
+            let mut percent = to_percent(*alpha);
+            if ui.add(field(&mut percent, "A ", 100.0, "%")).changed() {
+                *alpha = of_percent(percent);
+            }
+            return;
+        }
         let (end, unit) = match (way, i) {
             (Numbers::Rgb, _) => (255.0, ""),
             (_, 0) => (360.0, "°"),
             _ => (100.0, "%"),
         };
-        let field = DragValue::new(&mut three[i])
-            .range(0.0..=end)
-            .max_decimals(0)
-            .prefix(names[i])
-            .suffix(unit);
-        changed |= ui.add(field).changed();
+        changed |= ui.add(field(&mut three[i], names[i], end, unit)).changed();
     });
     if changed {
         let [a, b, c] = three;
@@ -266,8 +356,23 @@ fn dot(ui: &Ui, at: Pos2, colour: Color32, focus: bool) {
     }
 }
 
-/// A colour of three or six digits, with or without its `#`, and how many.
-fn read(text: &str) -> Option<(Color32, usize)> {
+/// `#rrggbbaa`.
+fn hex_alpha([r, g, b, a]: [u8; 4]) -> String {
+    format!("{}{a:02x}", hex(Color32::from_rgb(r, g, b)))
+}
+
+/// What a hexadecimal says.
+#[derive(Debug, PartialEq)]
+struct Read {
+    colour: Color32,
+    alpha: Option<u8>,
+    /// Two digits to a part, and not one.
+    whole: bool,
+}
+
+/// A colour of three or six digits, or of four or eight with its alpha; the `#`
+/// may be there or not.
+fn read(text: &str) -> Option<Read> {
     // Two where one was pasted after the one of the field.
     let text = text.trim().trim_start_matches('#');
     let digits: Option<Vec<u8>> = text
@@ -275,12 +380,17 @@ fn read(text: &str) -> Option<(Color32, usize)> {
         .map(|c| c.to_digit(16).map(|digit| digit as u8))
         .collect();
     let digits = digits?;
-    let colour = match digits[..] {
-        [r, g, b] => Color32::from_rgb(r * 17, g * 17, b * 17),
-        [a, b, c, d, e, f] => Color32::from_rgb(a * 16 + b, c * 16 + d, e * 16 + f),
+    let whole = digits.len() > 4;
+    let parts: Vec<u8> = match digits.len() {
+        3 | 4 => digits.iter().map(|digit| digit * 17).collect(),
+        6 | 8 => digits.chunks(2).map(|two| two[0] * 16 + two[1]).collect(),
         _ => return None,
     };
-    Some((colour, digits.len()))
+    Some(Read {
+        colour: Color32::from_rgb(parts[0], parts[1], parts[2]),
+        alpha: parts.get(3).copied(),
+        whole,
+    })
 }
 
 /// One colour in its three ways. The hue is in degrees, the others from 0 to 1.
@@ -394,7 +504,12 @@ mod tests {
                     assert_eq!(mix.colour, colour);
                     mix.set_hsl(mix.hsl);
                     assert_eq!(mix.colour, colour);
-                    assert_eq!(read(&hex(colour)), Some((colour, 6)));
+                    let back = Read {
+                        colour,
+                        alpha: None,
+                        whole: true,
+                    };
+                    assert_eq!(read(&hex(colour)), Some(back));
                 }
             }
         }
@@ -419,14 +534,33 @@ mod tests {
     }
 
     #[test]
-    fn a_hexadecimal_has_three_or_six_digits() {
-        let pink = Color32::from_rgb(255, 170, 0);
-        for text in ["#ffaa00", "FFAA00", " #ffaa00 ", "##ffaa00"] {
-            assert_eq!(read(text), Some((pink, 6)));
+    fn a_hexadecimal_has_one_or_two_digits_to_a_part() {
+        let colour = Color32::from_rgb(255, 170, 0);
+        for (text, alpha, whole) in [
+            ("#ffaa00", None, true),
+            (" FFAA00 ", None, true),
+            ("##ffaa00", None, true),
+            ("fa0", None, false),
+            ("#fa08", Some(0x88), false),
+            ("#ffaa0080", Some(0x80), true),
+        ] {
+            let said = Read {
+                colour,
+                alpha,
+                whole,
+            };
+            assert_eq!(read(text), Some(said), "{text}");
         }
-        assert_eq!(read("fa0"), Some((pink, 3)));
-        for text in ["", "#", "ffaa0", "ffaa00ff", "ggg", "éé"] {
+        for text in ["", "#", "ffaa0", "ffaa000", "ggg", "éé"] {
             assert_eq!(read(text), None, "{text}");
+        }
+    }
+
+    #[test]
+    fn a_percent_of_alpha_comes_back() {
+        for percent in 0..=100 {
+            let back = to_percent(of_percent(percent as f32));
+            assert_eq!(back.round(), percent as f32);
         }
     }
 
@@ -434,13 +568,19 @@ mod tests {
     struct Panel {
         ctx: egui::Context,
         value: Color32,
+        /// Of the mixer that has one.
+        alpha: Option<u8>,
     }
 
     impl Panel {
         fn new(value: Color32) -> Self {
             let ctx = egui::Context::default();
             theme::apply(&ctx);
-            let mut panel = Self { ctx, value };
+            let mut panel = Self {
+                ctx,
+                value,
+                alpha: None,
+            };
             panel.pass(vec![]);
             panel
         }
@@ -451,11 +591,19 @@ mod tests {
                 screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(400.0, 400.0))),
                 ..Default::default()
             };
-            let value = &mut self.value;
+            let (value, alpha) = (&mut self.value, &mut self.alpha);
             let _ = self.ctx.run_ui(input, |ui| {
                 ui.set_max_width(200.0);
                 let before = *value;
-                assert_eq!(mixer(ui, "it", value), *value != before);
+                let Some(alpha) = alpha else {
+                    assert_eq!(mixer(ui, "it", value), *value != before);
+                    return;
+                };
+                let was = [before.r(), before.g(), before.b(), *alpha];
+                let mut four = was;
+                assert_eq!(mixer_alpha(ui, "it", &mut four), four != was);
+                *value = Color32::from_rgb(four[0], four[1], four[2]);
+                *alpha = four[3];
             });
         }
 
@@ -512,5 +660,40 @@ mod tests {
         panel.pass(vec![Event::Text("zz".into())]);
         panel.key(Key::Enter);
         assert_eq!(panel.value, Color32::from_rgb(0x3a, 0x63, 0xd8));
+    }
+
+    #[test]
+    fn the_alpha_fades_and_leaves_the_colour() {
+        let orange = Color32::from_rgb(243, 114, 44);
+        let bar = SQUARE + 8.0 + BAR + 8.0 + BAR / 2.0;
+        let mut panel = Panel::new(orange);
+        panel.alpha = Some(255);
+        panel.click(pos2(0.0, bar));
+        assert_eq!((panel.value, panel.alpha), (orange, Some(0)));
+        panel.key(Key::ArrowRight);
+        assert_eq!((panel.value, panel.alpha), (orange, Some(3)));
+
+        let field = pos2(50.0, bar + BAR / 2.0 + 8.0 + 11.0);
+        panel.click(field);
+        panel.pass(vec![Event::Paste("#3a63d880".into())]);
+        let blue = Color32::from_rgb(0x3a, 0x63, 0xd8);
+        assert_eq!((panel.value, panel.alpha), (blue, Some(0x80)));
+        panel.key(Key::Enter);
+        for _ in 0..30 {
+            // Far enough from the last click to be no double one.
+            panel.pass(vec![]);
+        }
+        panel.click(field);
+        panel.pass(vec![Event::Paste("#f3722c".into())]);
+        assert_eq!((panel.value, panel.alpha), (orange, Some(0x80)));
+    }
+
+    #[test]
+    fn an_opaque_colour_takes_no_alpha() {
+        let mut panel = Panel::new(Color32::RED);
+        panel.click(pos2(50.0, SQUARE + 8.0 + BAR + 8.0 + 11.0));
+        panel.pass(vec![Event::Paste("#3a63d880".into())]);
+        panel.key(Key::Enter);
+        assert_eq!(panel.value, Color32::RED);
     }
 }

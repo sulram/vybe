@@ -16,12 +16,14 @@
 //! ```
 
 use egui::{
-    Align2, Color32, FontSelection, Painter, Popup, Pos2, Rect, Response, ScrollArea, Sense,
-    Stroke, StrokeKind, TextStyle, Ui, WidgetInfo, WidgetText, WidgetType, pos2, vec2,
+    Align2, Color32, FontSelection, Painter, Popup, Pos2, Rect, Response, ScrollArea, Sense, Shape,
+    Stroke, StrokeKind, TextStyle, Ui, Vec2, WidgetInfo, WidgetText, WidgetType, pos2, vec2,
 };
 
 use crate::{icon, theme};
 
+/// The light and the dark under a colour that lets them through.
+pub(crate) const UNDER: [Color32; 2] = [Color32::from_gray(200), Color32::from_gray(120)];
 /// Between two dots of one line: the second stands on the first.
 const STEP: f32 = 9.0;
 /// A dot, in points across.
@@ -153,12 +155,26 @@ fn line(
 fn dots(painter: &Painter, left: Pos2, colours: &[Color32]) {
     for (i, colour) in colours.iter().enumerate() {
         let at = left + vec2(DOT / 2.0 + STEP * i as f32, 0.0);
+        if !colour.is_opaque() {
+            under(painter, at, DOT / 2.0 - 0.5);
+        }
         painter.circle(
             at,
             DOT / 2.0 - 0.5,
             *colour,
             Stroke::new(1.0, theme::BORDER),
         );
+    }
+}
+
+/// A disc of four quarters, light and dark in turn.
+fn under(painter: &Painter, at: Pos2, radius: f32) {
+    painter.circle_filled(at, radius, UNDER[0]);
+    for start in [0.0, std::f32::consts::PI] {
+        let arc = (0..=6).map(|i| start + std::f32::consts::FRAC_PI_2 * i as f32 / 6.0);
+        let arc = arc.map(|angle| at + radius * Vec2::angled(angle));
+        let quarter = std::iter::once(at).chain(arc).collect();
+        painter.add(Shape::convex_polygon(quarter, UNDER[1], Stroke::NONE));
     }
 }
 

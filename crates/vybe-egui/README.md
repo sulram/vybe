@@ -60,6 +60,7 @@ What is not in this table is egui's own, and wears the theme with no setup: `ui.
 | One of several, with its colours: a dot, or a ground and what is on it | `select::select` | Colour selection |
 | A colour out of a palette | `colour::palette`, a field that opens it; `colour::grid` where there is room for it in the open | Colour selection |
 | Any colour, by eye, by its hexadecimal or by its numbers in RGB, HSV or HSL | `colour::any`, a field that opens it; `colour::mixer` in the open | Colour selection |
+| The same, with how much it covers | `colour::any_alpha`, `colour::mixer_alpha` | Colour selection |
 | The one thing a bar is for | `widget::accent` | Controls |
 | The title of a page or a panel | `widget::title` | every page |
 | The top of a panel: a title, a mark, a bar | `widget::head` | every page |
