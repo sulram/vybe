@@ -375,7 +375,7 @@ fn main() -> Result<(), String> {
                 let name = page.split('?').next().unwrap_or_default();
                 if !PAGES
                     .iter()
-                    .any(|(_, page)| page.eq_ignore_ascii_case(name))
+                    .any(|(_, page)| word(page).eq_ignore_ascii_case(name))
                 {
                     return Err(format!("no page {name}; {USAGE}"));
                 }
