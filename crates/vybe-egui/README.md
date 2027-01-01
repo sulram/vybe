@@ -59,7 +59,7 @@ What is not in this table is egui's own, and wears the theme with no setup: `ui.
 | One of a few ways | `widget::segmented`; in a panel, `segmented_wide` | Controls |
 | One of several, with its colours: a dot, or a ground and what is on it | `select::select` | Colour selection |
 | A colour out of a palette | `colour::palette`, a field that opens it; `colour::grid` where there is room for it in the open | Colour selection |
-| Any colour, by eye or by its values in RGB or HSV | egui's `ui.color_edit_button_srgb` | Colour selection |
+| Any colour, by eye, by its hexadecimal or by its numbers in RGB, HSV or HSL | `colour::any`, a field that opens it; `colour::mixer` in the open | Colour selection |
 | The one thing a bar is for | `widget::accent` | Controls |
 | The title of a page or a panel | `widget::title` | every page |
 | The top of a panel: a title, a mark, a bar | `widget::head` | every page |

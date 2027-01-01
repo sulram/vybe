@@ -33,7 +33,7 @@ const INKS: [Color32; 18] = [
 pub struct Chosen {
     look: usize,
     ink: Color32,
-    any: [u8; 3],
+    any: Color32,
 }
 
 impl Chosen {
@@ -41,7 +41,7 @@ impl Chosen {
         Self {
             look: 0,
             ink: INKS[8],
-            any: [72, 191, 227],
+            any: rgb(0xffaee4),
         }
     }
 
@@ -51,53 +51,54 @@ impl Chosen {
             "Colour selection",
             "A few colours with names, a palette with none, or any colour there is.",
         );
-        part(
-            ui,
-            "Named",
-            "One of several, each a word and its colours.",
-            |ui| {
-                let looks: [(usize, &str, &[Color32]); 4] = [
-                    (0, "Night", &[Color32::BLACK, theme::WARNING]),
-                    (1, "Paper", &[Color32::WHITE, Color32::BLACK]),
-                    (2, "One colour", &[theme::INFO]),
-                    (3, "None", &[]),
-                ];
-                select(ui, "looks", &mut self.look, &looks);
-            },
-        );
-        part(ui, "Palette", "A field that opens the colours.", |ui| {
-            colour::palette(ui, "ink", &mut self.ink, &INKS, 6);
+        part(ui, "Named", "Each a word and its colours.", |ui| {
+            let looks: [(usize, &str, &[Color32]); 4] = [
+                (0, "Night", &[Color32::BLACK, theme::WARNING]),
+                (1, "Paper", &[Color32::WHITE, Color32::BLACK]),
+                (2, "One colour", &[theme::INFO]),
+                (3, "None", &[]),
+            ];
+            select(ui, "looks", &mut self.look, &looks);
         });
-        part(
-            ui,
-            "Palette, in the open",
-            "The same colours, where there is room.",
-            |ui| {
+        // The field at the left, and what it opens beside it.
+        ui.horizontal_top(|ui| {
+            part(ui, "Palette", "A field that opens it.", |ui| {
+                colour::palette(ui, "ink", &mut self.ink, &INKS, 6);
+            });
+            part(ui, "Palette, in the open", "Where there is room.", |ui| {
                 colour::grid(ui, &mut self.ink, &INKS, 6);
-            },
-        );
-        part(
-            ui,
-            "Any colour",
-            "egui's own, with its values in RGB or HSV.",
-            |ui| {
-                ui.color_edit_button_srgb(&mut self.any);
-            },
-        );
+            });
+        });
+        ui.horizontal_top(|ui| {
+            part(ui, "Any colour", "A field that opens the mixer.", |ui| {
+                colour::any(ui, "any", &mut self.any);
+            });
+            part(
+                ui,
+                "Any colour, in the open",
+                "By eye or by numbers.",
+                |ui| {
+                    colour::mixer(ui, "mixer", &mut self.any);
+                },
+            );
+        });
     }
 }
 
 fn part(ui: &mut egui::Ui, name: &str, what: &str, add: impl FnOnce(&mut egui::Ui)) {
-    ui.strong(name);
-    ui.weak(what);
-    egui::Frame::new()
-        .fill(theme::SURFACE_RAISED)
-        .stroke(egui::Stroke::new(1.0, theme::BORDER_SUBTLE))
-        .corner_radius(6)
-        .inner_margin(14)
-        .show(ui, |ui| {
-            ui.set_width(220.0);
-            add(ui);
-        });
-    ui.add_space(12.0);
+    ui.vertical(|ui| {
+        ui.set_width(270.0);
+        ui.strong(name);
+        ui.weak(what);
+        egui::Frame::new()
+            .fill(theme::SURFACE_RAISED)
+            .stroke(egui::Stroke::new(1.0, theme::BORDER_SUBTLE))
+            .corner_radius(6)
+            .inner_margin(14)
+            .show(ui, |ui| {
+                ui.set_width(220.0);
+                add(ui);
+            });
+        ui.add_space(12.0);
+    });
 }

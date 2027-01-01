@@ -1,4 +1,6 @@
-//! One colour out of a few: a grid of them, or a field that opens it.
+//! A colour, chosen: out of a palette with [`palette`] and [`grid`], or any
+//! there is with [`any`] and [`mixer`]. The first of each is a field that opens
+//! the second.
 //!
 //! ```
 //! # use vybe_egui::{egui, colour};
@@ -8,12 +10,17 @@
 //! if colour::palette(ui, "ink", ink, &INKS, 6) {
 //!     // Another one was chosen.
 //! }
+//! colour::any(ui, "other", ink);
 //! # }
 //! ```
 
 use egui::{Color32, Response, Sense, Ui, WidgetInfo, WidgetType, vec2};
 
 use crate::{icon, select, theme};
+
+mod mixer;
+
+pub use mixer::{any, mixer};
 
 /// The room of a colour in the grid, which is what a pointer or a finger hits.
 const CELL: f32 = 34.0;
@@ -93,7 +100,7 @@ fn ink_on(colour: Color32) -> Color32 {
     }
 }
 
-/// What a screen reader says of a colour.
+/// A colour as `#rrggbb`.
 fn hex(colour: Color32) -> String {
     format!("#{:02x}{:02x}{:02x}", colour.r(), colour.g(), colour.b())
 }
